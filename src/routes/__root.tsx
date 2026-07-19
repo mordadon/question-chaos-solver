@@ -94,9 +94,15 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     links: [
       { rel: "stylesheet", href: appCss },
       { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
+      { rel: "manifest", href: "/manifest.webmanifest" },
       {
         rel: "stylesheet",
         href: "https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800&display=swap",
+      },
+    ],
+    scripts: [
+      {
+        children: `try{var t=JSON.parse(localStorage.getItem('pk:theme')||'"light"');if(t==='dark')document.documentElement.classList.add('dark');var s=JSON.parse(localStorage.getItem('pk:fontScale')||'1');if(typeof s==='number')document.documentElement.style.setProperty('--font-scale',String(s));}catch(e){}`,
       },
     ],
   }),
