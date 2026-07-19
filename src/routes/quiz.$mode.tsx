@@ -84,7 +84,7 @@ function QuizPage() {
   const answered = answers.filter((a) => a !== null).length;
 
   return (
-    <div className="min-h-screen bg-slate-50 pb-12" dir="rtl">
+    <div className="min-h-screen pb-12" dir="rtl">
       <div className="mx-auto max-w-3xl px-4 py-6">
         <div className="flex items-center justify-between mb-4">
           <Link to="/" className="text-sm text-blue-600 hover:underline">

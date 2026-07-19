@@ -12,7 +12,7 @@ function Home() {
   const [mode, setMode] = useState<"immediate" | "final">("immediate");
 
   return (
-    <div className="min-h-screen bg-slate-50" dir="rtl">
+    <div className="min-h-screen" dir="rtl">
       <div className="mx-auto max-w-4xl px-4 py-10">
         <header className="text-center mb-10">
           <h1 className="text-4xl font-extrabold text-slate-900 mb-2">

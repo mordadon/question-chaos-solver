@@ -43,7 +43,7 @@ function Browse() {
   const shown = filtered.slice(0, MAX);
 
   return (
-    <div className="min-h-screen bg-slate-50" dir="rtl">
+    <div className="min-h-screen" dir="rtl">
       <div className="mx-auto max-w-5xl px-4 py-8">
         <div className="flex items-center justify-between mb-6">
           <h1 className="text-3xl font-extrabold text-slate-900">חיפוש שאלות</h1>
