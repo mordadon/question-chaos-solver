@@ -10,33 +10,52 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as QuizModeRouteImport } from './routes/quiz.$mode'
+import { Route as QuizModeResultsRouteImport } from './routes/quiz.$mode.results'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const QuizModeRoute = QuizModeRouteImport.update({
+  id: '/quiz/$mode',
+  path: '/quiz/$mode',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const QuizModeResultsRoute = QuizModeResultsRouteImport.update({
+  id: '/results',
+  path: '/results',
+  getParentRoute: () => QuizModeRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/quiz/$mode': typeof QuizModeRouteWithChildren
+  '/quiz/$mode/results': typeof QuizModeResultsRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/quiz/$mode': typeof QuizModeRouteWithChildren
+  '/quiz/$mode/results': typeof QuizModeResultsRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/quiz/$mode': typeof QuizModeRouteWithChildren
+  '/quiz/$mode/results': typeof QuizModeResultsRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths: '/' | '/quiz/$mode' | '/quiz/$mode/results'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to: '/' | '/quiz/$mode' | '/quiz/$mode/results'
+  id: '__root__' | '/' | '/quiz/$mode' | '/quiz/$mode/results'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  QuizModeRoute: typeof QuizModeRouteWithChildren
 }
 
 declare module '@tanstack/react-router' {
@@ -48,22 +67,39 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/quiz/$mode': {
+      id: '/quiz/$mode'
+      path: '/quiz/$mode'
+      fullPath: '/quiz/$mode'
+      preLoaderRoute: typeof QuizModeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/quiz/$mode/results': {
+      id: '/quiz/$mode/results'
+      path: '/results'
+      fullPath: '/quiz/$mode/results'
+      preLoaderRoute: typeof QuizModeResultsRouteImport
+      parentRoute: typeof QuizModeRoute
+    }
   }
 }
 
+interface QuizModeRouteChildren {
+  QuizModeResultsRoute: typeof QuizModeResultsRoute
+}
+
+const QuizModeRouteChildren: QuizModeRouteChildren = {
+  QuizModeResultsRoute: QuizModeResultsRoute,
+}
+
+const QuizModeRouteWithChildren = QuizModeRoute._addFileChildren(
+  QuizModeRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  QuizModeRoute: QuizModeRouteWithChildren,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}
