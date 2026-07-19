@@ -52,7 +52,7 @@ function ResultsPage() {
   const shown = filter === "wrong" ? wrongRows : rows;
 
   return (
-    <div className="min-h-screen bg-slate-50 pb-12" dir="rtl">
+    <div className="min-h-screen pb-12" dir="rtl">
       <div className="mx-auto max-w-3xl px-4 py-6">
         <Link to="/" className="text-sm text-blue-600 hover:underline">
           ← דף הבית

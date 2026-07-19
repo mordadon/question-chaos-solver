@@ -25,25 +25,31 @@ function Browse() {
   const [qType, setQType] = useState("");
   const [openKey, setOpenKey] = useState<string | null>(null);
 
+  const terms = useMemo(
+    () => q.trim().toLowerCase().split(/\s+/).filter(Boolean),
+    [q],
+  );
+
   const filtered = useMemo(() => {
-    const term = q.trim().toLowerCase();
     return items.filter((it) => {
       if (examId && it.examId !== examId) return false;
       if (topic && !it.topics.includes(topic)) return false;
       if (qType && it.qType !== qType) return false;
-      if (term) {
+      if (terms.length) {
         const hay = (it.text + " " + it.answers.join(" ")).toLowerCase();
-        if (!hay.includes(term)) return false;
+        // AND across words: each word must appear in question OR answers
+        for (const t of terms) if (!hay.includes(t)) return false;
       }
       return true;
     });
-  }, [items, q, examId, topic, qType]);
+  }, [items, terms, examId, topic, qType]);
+
 
   const MAX = 200;
   const shown = filtered.slice(0, MAX);
 
   return (
-    <div className="min-h-screen bg-slate-50" dir="rtl">
+    <div className="min-h-screen" dir="rtl">
       <div className="mx-auto max-w-5xl px-4 py-8">
         <div className="flex items-center justify-between mb-6">
           <h1 className="text-3xl font-extrabold text-slate-900">חיפוש שאלות</h1>
@@ -106,7 +112,9 @@ function Browse() {
                       </span>
                     ))}
                   </div>
-                  <div className="text-slate-900 font-medium">{it.text}</div>
+                  <div className="text-slate-900 font-medium">
+                    <Hilite text={it.text} terms={terms} />
+                  </div>
                   <div className="text-xs text-blue-600 mt-2">
                     {open ? "הסתר תשובה ▲" : "הצג תשובה ▼"}
                   </div>
@@ -114,7 +122,9 @@ function Browse() {
                 {open && (
                   <div className="border-t border-slate-200 p-4 bg-emerald-50">
                     <div className="text-sm text-emerald-800 font-semibold mb-1">תשובה נכונה:</div>
-                    <div className="text-slate-900">{it.correct}</div>
+                    <div className="text-slate-900">
+                      <Hilite text={it.correct} terms={terms} />
+                    </div>
                   </div>
                 )}
               </div>
@@ -150,5 +160,28 @@ function Select({
         ))}
       </select>
     </label>
+  );
+}
+
+function escapeRe(s: string) {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function Hilite({ text, terms }: { text: string; terms: string[] }) {
+  if (!terms.length) return <>{text}</>;
+  const re = new RegExp(`(${terms.map(escapeRe).join("|")})`, "gi");
+  const parts = text.split(re);
+  return (
+    <>
+      {parts.map((p, i) =>
+        i % 2 === 1 ? (
+          <mark key={i} className="bg-yellow-200 text-slate-900 rounded px-0.5">
+            {p}
+          </mark>
+        ) : (
+          <span key={i}>{p}</span>
+        ),
+      )}
+    </>
   );
 }
