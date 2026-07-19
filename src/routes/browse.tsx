@@ -25,19 +25,25 @@ function Browse() {
   const [qType, setQType] = useState("");
   const [openKey, setOpenKey] = useState<string | null>(null);
 
+  const terms = useMemo(
+    () => q.trim().toLowerCase().split(/\s+/).filter(Boolean),
+    [q],
+  );
+
   const filtered = useMemo(() => {
-    const term = q.trim().toLowerCase();
     return items.filter((it) => {
       if (examId && it.examId !== examId) return false;
       if (topic && !it.topics.includes(topic)) return false;
       if (qType && it.qType !== qType) return false;
-      if (term) {
+      if (terms.length) {
         const hay = (it.text + " " + it.answers.join(" ")).toLowerCase();
-        if (!hay.includes(term)) return false;
+        // AND across words: each word must appear in question OR answers
+        for (const t of terms) if (!hay.includes(t)) return false;
       }
       return true;
     });
-  }, [items, q, examId, topic, qType]);
+  }, [items, terms, examId, topic, qType]);
+
 
   const MAX = 200;
   const shown = filtered.slice(0, MAX);
