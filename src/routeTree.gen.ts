@@ -9,10 +9,16 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as BrowseRouteImport } from './routes/browse'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as QuizModeRouteImport } from './routes/quiz.$mode'
 import { Route as QuizModeResultsRouteImport } from './routes/quiz.$mode.results'
 
+const BrowseRoute = BrowseRouteImport.update({
+  id: '/browse',
+  path: '/browse',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
@@ -31,35 +37,46 @@ const QuizModeResultsRoute = QuizModeResultsRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/browse': typeof BrowseRoute
   '/quiz/$mode': typeof QuizModeRouteWithChildren
   '/quiz/$mode/results': typeof QuizModeResultsRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/browse': typeof BrowseRoute
   '/quiz/$mode': typeof QuizModeRouteWithChildren
   '/quiz/$mode/results': typeof QuizModeResultsRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/browse': typeof BrowseRoute
   '/quiz/$mode': typeof QuizModeRouteWithChildren
   '/quiz/$mode/results': typeof QuizModeResultsRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/quiz/$mode' | '/quiz/$mode/results'
+  fullPaths: '/' | '/browse' | '/quiz/$mode' | '/quiz/$mode/results'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/quiz/$mode' | '/quiz/$mode/results'
-  id: '__root__' | '/' | '/quiz/$mode' | '/quiz/$mode/results'
+  to: '/' | '/browse' | '/quiz/$mode' | '/quiz/$mode/results'
+  id: '__root__' | '/' | '/browse' | '/quiz/$mode' | '/quiz/$mode/results'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  BrowseRoute: typeof BrowseRoute
   QuizModeRoute: typeof QuizModeRouteWithChildren
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/browse': {
+      id: '/browse'
+      path: '/browse'
+      fullPath: '/browse'
+      preLoaderRoute: typeof BrowseRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/': {
       id: '/'
       path: '/'
@@ -98,6 +115,7 @@ const QuizModeRouteWithChildren = QuizModeRoute._addFileChildren(
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  BrowseRoute: BrowseRoute,
   QuizModeRoute: QuizModeRouteWithChildren,
 }
 export const routeTree = rootRouteImport
