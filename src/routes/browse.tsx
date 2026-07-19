@@ -1,7 +1,10 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { Star } from "lucide-react";
 import { getExams } from "@/lib/quiz";
 import { getAllItems, getAllTopics, getAllTypes } from "@/lib/browse";
+import { getMarked, getWrong, isMarked, toggleMarked } from "@/lib/storage";
+import { TopBar } from "@/components/TopBar";
 
 export const Route = createFileRoute("/browse")({
   component: Browse,
@@ -23,7 +26,15 @@ function Browse() {
   const [examId, setExamId] = useState("");
   const [topic, setTopic] = useState("");
   const [qType, setQType] = useState("");
+  const [special, setSpecial] = useState<"" | "starred" | "wrong">("");
   const [openKey, setOpenKey] = useState<string | null>(null);
+  const [marks, setMarks] = useState<Set<string>>(new Set());
+  const [wrongSet, setWrongSet] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    setMarks(new Set(getMarked()));
+    setWrongSet(new Set(getWrong()));
+  }, []);
 
   const terms = useMemo(
     () => q.trim().toLowerCase().split(/\s+/).filter(Boolean),
@@ -35,107 +46,156 @@ function Browse() {
       if (examId && it.examId !== examId) return false;
       if (topic && !it.topics.includes(topic)) return false;
       if (qType && it.qType !== qType) return false;
+      if (special === "starred" && !marks.has(it.key)) return false;
+      if (special === "wrong" && !wrongSet.has(it.key)) return false;
       if (terms.length) {
         const hay = (it.text + " " + it.answers.join(" ")).toLowerCase();
-        // AND across words: each word must appear in question OR answers
         for (const t of terms) if (!hay.includes(t)) return false;
       }
       return true;
     });
-  }, [items, terms, examId, topic, qType]);
-
+  }, [items, terms, examId, topic, qType, special, marks, wrongSet]);
 
   const MAX = 200;
   const shown = filtered.slice(0, MAX);
+  const hasFilter = q || examId || topic || qType || special;
 
   return (
     <div className="min-h-screen" dir="rtl">
-      <div className="mx-auto max-w-5xl px-4 py-8">
-        <div className="flex items-center justify-between mb-6">
-          <h1 className="text-3xl font-extrabold text-slate-900">חיפוש שאלות</h1>
-          <Link to="/" className="text-blue-600 hover:underline text-sm">
-            → חזרה לדף הבית
-          </Link>
-        </div>
+      <TopBar title="חיפוש שאלות" back />
 
-        <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-4 mb-6 space-y-3">
+      <div className="mx-auto max-w-5xl px-3 py-4">
+        <div className="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 p-3 mb-4 space-y-3">
           <input
             type="search"
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="חיפוש טקסט חופשי בשאלה או בתשובות..."
-            className="w-full px-4 py-3 border border-slate-300 rounded-lg text-base focus:outline-none focus:ring-2 focus:ring-blue-500"
+            placeholder="חיפוש בשאלה או בתשובות..."
+            className="w-full px-4 py-3 border border-slate-300 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 rounded-lg text-base focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="flex flex-wrap gap-2">
+            <Pill active={special === ""} onClick={() => setSpecial("")}>הכול</Pill>
+            <Pill active={special === "starred"} onClick={() => setSpecial("starred")}>
+              ⭐ מסומנות ({marks.size})
+            </Pill>
+            <Pill active={special === "wrong"} onClick={() => setSpecial("wrong")}>
+              טעויות ({wrongSet.size})
+            </Pill>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             <Select label="מבחן" value={examId} onChange={setExamId}
               options={[{ v: "", l: "כל המבחנים" }, ...exams.map((e) => ({ v: e.id, l: e.label }))]} />
             <Select label="נושא" value={topic} onChange={setTopic}
               options={[{ v: "", l: "כל הנושאים" }, ...topics.map((t) => ({ v: t, l: t }))]} />
-            <Select label="סוג שאלה" value={qType} onChange={setQType}
+            <Select label="סוג" value={qType} onChange={setQType}
               options={[{ v: "", l: "כל הסוגים" }, ...types.map((t) => ({ v: t, l: t }))]} />
           </div>
-          <div className="flex items-center justify-between text-sm text-slate-600 pt-1">
+          <div className="flex items-center justify-between text-sm text-slate-600 dark:text-slate-300 pt-1">
             <span>
-              נמצאו <strong>{filtered.length}</strong> שאלות
-              {filtered.length > MAX && ` (מוצגות ${MAX} ראשונות)`}
+              נמצאו <strong>{filtered.length}</strong>
+              {filtered.length > MAX && ` (מוצגות ${MAX})`}
             </span>
-            {(q || examId || topic || qType) && (
+            {hasFilter && (
               <button
-                onClick={() => { setQ(""); setExamId(""); setTopic(""); setQType(""); }}
-                className="text-blue-600 hover:underline"
+                onClick={() => { setQ(""); setExamId(""); setTopic(""); setQType(""); setSpecial(""); }}
+                className="text-blue-600 dark:text-blue-400 hover:underline"
               >
-                נקה סינון
+                נקה
               </button>
             )}
           </div>
         </div>
 
-        <div className="space-y-3">
+        <div className="space-y-2">
           {shown.map((it) => {
             const open = openKey === it.key;
+            const starred = marks.has(it.key);
             return (
-              <div key={it.key} className="bg-white rounded-lg border border-slate-200 shadow-sm">
-                <button
-                  onClick={() => setOpenKey(open ? null : it.key)}
-                  className="w-full text-right p-4"
-                >
-                  <div className="flex flex-wrap gap-2 mb-2 text-xs">
-                    <span className="bg-slate-100 text-slate-700 px-2 py-0.5 rounded">
-                      {it.examLabel} · #{it.num}
-                    </span>
-                    <span className="bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded">
-                      {it.qType}
-                    </span>
-                    {it.topics.map((t) => (
-                      <span key={t} className="bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded">
-                        {t}
+              <div key={it.key} className="bg-white dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700 shadow-sm">
+                <div className="flex items-start p-3 gap-2">
+                  <button
+                    onClick={() => {
+                      const now = toggleMarked(it.key);
+                      const s = new Set(marks);
+                      if (now) s.add(it.key); else s.delete(it.key);
+                      setMarks(s);
+                    }}
+                    className={`p-1 shrink-0 ${starred ? "text-amber-500" : "text-slate-300 dark:text-slate-500"}`}
+                    aria-label="סמן"
+                  >
+                    <Star className={`h-5 w-5 ${starred ? "fill-current" : ""}`} />
+                  </button>
+                  <button
+                    onClick={() => setOpenKey(open ? null : it.key)}
+                    className="flex-1 text-right min-w-0"
+                  >
+                    <div className="flex flex-wrap gap-1.5 mb-1.5 text-[10px]">
+                      <span className="bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 px-1.5 py-0.5 rounded">
+                        {it.examLabel} · #{it.num}
                       </span>
-                    ))}
-                  </div>
-                  <div className="text-slate-900 font-medium">
-                    <Hilite text={it.text} terms={terms} />
-                  </div>
-                  <div className="text-xs text-blue-600 mt-2">
-                    {open ? "הסתר תשובה ▲" : "הצג תשובה ▼"}
-                  </div>
-                </button>
-                {open && (
-                  <div className="border-t border-slate-200 p-4 bg-emerald-50">
-                    <div className="text-sm text-emerald-800 font-semibold mb-1">תשובה נכונה:</div>
-                    <div className="text-slate-900">
-                      <Hilite text={it.correct} terms={terms} />
+                      <span className="bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 px-1.5 py-0.5 rounded">
+                        {it.qType}
+                      </span>
+                      {it.topics.slice(0, 2).map((t) => (
+                        <span key={t} className="bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 px-1.5 py-0.5 rounded">
+                          {t}
+                        </span>
+                      ))}
+                      {wrongSet.has(it.key) && (
+                        <span className="bg-rose-100 dark:bg-rose-900/50 text-rose-700 dark:text-rose-300 px-1.5 py-0.5 rounded">
+                          נכשלת
+                        </span>
+                      )}
                     </div>
+                    <div className="text-sm font-medium text-slate-900 dark:text-slate-100">
+                      <Hilite text={it.text} terms={terms} />
+                    </div>
+                  </button>
+                </div>
+                {open && (
+                  <div className="border-t border-slate-100 dark:border-slate-700 p-3 space-y-1 text-sm">
+                    {it.answers.map((a, i) => (
+                      <div
+                        key={i}
+                        className={`p-2 rounded ${
+                          i === 0
+                            ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-200 font-medium"
+                            : "text-slate-600 dark:text-slate-400"
+                        }`}
+                      >
+                        <span className="font-bold">{["א", "ב", "ג", "ד"][i]}.</span>{" "}
+                        <Hilite text={a} terms={terms} />
+                        {i === 0 && <span className="mr-1">✓</span>}
+                      </div>
+                    ))}
                   </div>
                 )}
               </div>
             );
           })}
           {shown.length === 0 && (
-            <div className="text-center text-slate-500 py-12">לא נמצאו שאלות תואמות.</div>
+            <div className="text-center text-slate-500 dark:text-slate-400 py-12">
+              לא נמצאו שאלות תואמות.
+            </div>
           )}
         </div>
       </div>
     </div>
+  );
+}
+
+function Pill({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      onClick={onClick}
+      className={`px-3 py-1.5 rounded-full text-xs font-medium transition ${
+        active
+          ? "bg-blue-600 text-white"
+          : "bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-600"
+      }`}
+    >
+      {children}
+    </button>
   );
 }
 
@@ -149,11 +209,11 @@ function Select({
 }) {
   return (
     <label className="block">
-      <span className="block text-xs font-semibold text-slate-600 mb-1">{label}</span>
+      <span className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">{label}</span>
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+        className="w-full px-3 py-2 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
       >
         {options.map((o) => (
           <option key={o.v} value={o.v}>{o.l}</option>
@@ -175,7 +235,7 @@ function Hilite({ text, terms }: { text: string; terms: string[] }) {
     <>
       {parts.map((p, i) =>
         i % 2 === 1 ? (
-          <mark key={i} className="bg-yellow-200 text-slate-900 rounded px-0.5">
+          <mark key={i} className="bg-yellow-200 dark:bg-yellow-500/40 text-slate-900 dark:text-yellow-100 rounded px-0.5">
             {p}
           </mark>
         ) : (
