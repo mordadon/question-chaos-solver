@@ -113,7 +113,7 @@ function Browse() {
                     ))}
                   </div>
                   <div className="text-slate-900 font-medium">
-                    <Highlight text={it.text} terms={terms} />
+                    <Hilite text={it.text} terms={terms} />
                   </div>
                   <div className="text-xs text-blue-600 mt-2">
                     {open ? "הסתר תשובה ▲" : "הצג תשובה ▼"}
@@ -123,7 +123,7 @@ function Browse() {
                   <div className="border-t border-slate-200 p-4 bg-emerald-50">
                     <div className="text-sm text-emerald-800 font-semibold mb-1">תשובה נכונה:</div>
                     <div className="text-slate-900">
-                      <Highlight text={it.correct} terms={terms} />
+                      <Hilite text={it.correct} terms={terms} />
                     </div>
                   </div>
                 )}
