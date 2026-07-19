@@ -77,19 +77,23 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "מאגר שאלות – בריאות הציבור והקהילה" },
+      { title: "מאגר 400 שאלות – בריאות הציבור והקהילה" },
       {
         name: "description",
         content:
           "אתר תרגול למבחן בבריאות הציבור והקהילה — מאגר של כ-400 שאלות משמונה מבחנים, מצב תרגול עם תשובה מיידית או בחינה מלאה עם ציון בסוף.",
       },
-      { property: "og:title", content: "מאגר שאלות – בריאות הציבור והקהילה" },
+      { property: "og:title", content: "מאגר 400 שאלות – בריאות הציבור והקהילה" },
       {
         property: "og:description",
-        content: "תרגול מבחנים בבריאות הציבור והקהילה. תשובה מיידית או בחינה עם ציון.",
+        content: "אתר תרגול למבחן בבריאות הציבור והקהילה — מאגר של כ-400 שאלות משמונה מבחנים, מצב תרגול עם תשובה מיידית או בחינה מלאה עם ציון בסוף.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:title", content: "מאגר 400 שאלות – בריאות הציבור והקהילה" },
+      { name: "twitter:description", content: "אתר תרגול למבחן בבריאות הציבור והקהילה — מאגר של כ-400 שאלות משמונה מבחנים, מצב תרגול עם תשובה מיידית או בחינה מלאה עם ציון בסוף." },
+      { property: "og:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/b2ff0f15-8945-4853-a877-536ca87069c9/id-preview-5ce4ad25--831d6c65-da60-43bf-867b-bedf70e0de94.lovable.app-1784478030322.png" },
+      { name: "twitter:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/b2ff0f15-8945-4853-a877-536ca87069c9/id-preview-5ce4ad25--831d6c65-da60-43bf-867b-bedf70e0de94.lovable.app-1784478030322.png" },
     ],
     links: [
       { rel: "stylesheet", href: appCss },
