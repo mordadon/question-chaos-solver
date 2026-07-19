@@ -21,6 +21,14 @@ function Home() {
           <p className="text-slate-600 text-lg">
             {total} שאלות משמונה מבחנים. בחר מצב תרגול והתחל.
           </p>
+          <div className="mt-4">
+            <Link
+              to="/browse"
+              className="inline-block bg-white border border-slate-300 hover:border-blue-500 hover:text-blue-700 text-slate-700 rounded-lg px-5 py-2 text-sm font-semibold shadow-sm transition"
+            >
+              🔍 חיפוש שאלות לפי מבחן, נושא או סוג
+            </Link>
+          </div>
         </header>
 
         <section className="bg-white rounded-xl shadow-sm border border-slate-200 p-6 mb-8">
