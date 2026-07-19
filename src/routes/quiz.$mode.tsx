@@ -150,6 +150,7 @@ function QuizPage() {
   }
 
   function finish() {
+    if (!questions) return;
     let correct = 0;
     const wrongKeys: string[] = [];
     const correctKeys: string[] = [];
