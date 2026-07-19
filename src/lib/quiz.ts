@@ -59,6 +59,29 @@ function toQuiz(examId: string, examLabel: string, q: RawQuestion): QuizQuestion
   };
 }
 
+// Flat lookup by key
+let byKeyCache: Map<string, { examId: string; examLabel: string; q: RawQuestion }> | null = null;
+function byKey() {
+  if (byKeyCache) return byKeyCache;
+  const m = new Map<string, { examId: string; examLabel: string; q: RawQuestion }>();
+  for (const e of data.exams) {
+    for (const q of e.questions) m.set(`${e.id}-${q.num}`, { examId: e.id, examLabel: e.label, q });
+  }
+  byKeyCache = m;
+  return m;
+}
+
+export function buildFromKeys(keys: string[], title: string): { title: string; questions: QuizQuestion[] } | null {
+  const m = byKey();
+  const qs: QuizQuestion[] = [];
+  for (const k of keys) {
+    const e = m.get(k);
+    if (e) qs.push(toQuiz(e.examId, e.examLabel, e.q));
+  }
+  if (!qs.length) return null;
+  return { title, questions: shuffle(qs) };
+}
+
 export function buildQuiz(mode: string): {
   title: string;
   questions: QuizQuestion[];
