@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { Upload, CheckCircle2, HelpCircle, ArrowRight } from "lucide-react";
+import { Upload, CheckCircle2, HelpCircle, ArrowRight, Download } from "lucide-react";
 import { getCourse } from "@/data/courses";
 import { TopBar } from "@/components/TopBar";
 
