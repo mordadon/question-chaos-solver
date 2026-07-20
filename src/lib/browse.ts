@@ -12,7 +12,6 @@ export type BrowseItem = {
   qType: string;
 };
 
-// Heuristic topic tags in Hebrew based on keywords in question text
 const TOPIC_RULES: { topic: string; patterns: RegExp[] }[] = [
   { topic: "קורונה", patterns: [/קורונה|קוביד|COVID|מגפ/i] },
   { topic: "זקנה ואוכלוסייה בוגרת", patterns: [/זקנ|קשיש|מבוגר|בוגרת|גיל השלישי/] },
@@ -30,15 +29,12 @@ const TOPIC_RULES: { topic: string; patterns: RegExp[] }[] = [
 ];
 
 function detectTopics(text: string): string[] {
-  const hits = TOPIC_RULES.filter((r) => r.patterns.some((p) => p.test(text))).map(
-    (r) => r.topic,
-  );
+  const hits = TOPIC_RULES.filter((r) => r.patterns.some((p) => p.test(text))).map((r) => r.topic);
   return hits.length ? hits : ["כללי"];
 }
 
 function detectType(text: string): string {
-  if (/^מה\s+הוא|^מהי|^מהו|^מה\s+ההגדרה|הגדרה של|משמעות/.test(text))
-    return "הגדרה";
+  if (/^מה\s+הוא|^מהי|^מהו|^מה\s+ההגדרה|הגדרה של|משמעות/.test(text)) return "הגדרה";
   if (/מחקר|ממצא|מדגם|נמצא ש|במחקר/.test(text)) return "ממצאי מחקר";
   if (/דוגמה|תרחיש|מקרה|סיפור|מצב שבו/.test(text)) return "תרחיש/מקרה";
   if (/^מה\s+מ|נכון|לא נכון|איזה מהבאים|מהבאים/.test(text)) return "רב-ברירה";
@@ -46,12 +42,13 @@ function detectType(text: string): string {
   return "כללי";
 }
 
-let cache: BrowseItem[] | null = null;
+const cache = new Map<string, BrowseItem[]>();
 
-export function getAllItems(): BrowseItem[] {
-  if (cache) return cache;
+export function getAllItems(courseId: string): BrowseItem[] {
+  const c = cache.get(courseId);
+  if (c) return c;
   const items: BrowseItem[] = [];
-  for (const e of getExams()) {
+  for (const e of getExams(courseId)) {
     for (const q of e.questions as RawQuestion[]) {
       items.push({
         key: `${e.id}-${q.num}`,
@@ -66,18 +63,18 @@ export function getAllItems(): BrowseItem[] {
       });
     }
   }
-  cache = items;
+  cache.set(courseId, items);
   return items;
 }
 
-export function getAllTopics(): string[] {
+export function getAllTopics(courseId: string): string[] {
   const set = new Set<string>();
-  for (const it of getAllItems()) it.topics.forEach((t) => set.add(t));
+  for (const it of getAllItems(courseId)) it.topics.forEach((t) => set.add(t));
   return Array.from(set).sort();
 }
 
-export function getAllTypes(): string[] {
+export function getAllTypes(courseId: string): string[] {
   const set = new Set<string>();
-  for (const it of getAllItems()) set.add(it.qType);
+  for (const it of getAllItems(courseId)) set.add(it.qType);
   return Array.from(set).sort();
 }
