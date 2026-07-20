@@ -174,7 +174,7 @@ function QuizPage() {
     const payload = { courseId, mode, title, feedback, questions, answers };
     sessionStorage.setItem("quiz-results", JSON.stringify(payload));
     clearProgress(courseId, mode);
-    navigate({ to: "/c/$courseId/quiz/$mode/results", params: { courseId, mode } });
+    navigate({ to: "/c/$courseId/results/$mode", params: { courseId, mode } });
   }
 
   const answered = answers.filter((a) => a !== null).length;
