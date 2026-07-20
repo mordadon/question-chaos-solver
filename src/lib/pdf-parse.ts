@@ -24,6 +24,13 @@ function cleanPdfText(value: string): string {
   return value.replace(/[\u200f\u200e\u202a-\u202e]/g, "").trim();
 }
 
+function stripExamFooter(value: string): string {
+  return value
+    .replace(/\s+מספר\s+עמוד\s+\d+.*$/g, "")
+    .replace(/\s+מספר\s+גרסה\s*:?.*$/g, "")
+    .trim();
+}
+
 function buildVisualLine(items: PdfTextItem[]): string {
   const glyphs = items.filter((item) => item.str);
   if (!glyphs.length) return "";
@@ -196,8 +203,8 @@ export function splitQuestions(raw: string): ParsedQuestion[] {
       while (answers.length < 4) answers.push("");
       return {
         num: b.num,
-        text: b.textLines.join(" ").replace(/\s+/g, " ").trim(),
-        answers: answers.map((a) => a.replace(/\s+/g, " ").trim()),
+        text: stripExamFooter(b.textLines.join(" ").replace(/\s+/g, " ")),
+        answers: answers.map((a) => stripExamFooter(a.replace(/\s+/g, " "))),
       };
     });
 }
