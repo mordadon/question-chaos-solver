@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Search, Star, XCircle, PlayCircle, History, Trash2 } from "lucide-react";
+import { Search, Star, XCircle, PlayCircle, History, Trash2, Upload } from "lucide-react";
 import { getCourse } from "@/data/courses";
 import { getExams, getTotal } from "@/lib/quiz";
 import {
@@ -82,12 +82,25 @@ function CourseHome() {
         <Link
           to="/c/$courseId/browse"
           params={{ courseId }}
-          className="flex items-center gap-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-3 mb-5 shadow-sm active:scale-[0.99] transition"
+          className="flex items-center gap-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-3 mb-3 shadow-sm active:scale-[0.99] transition"
         >
           <Search className="h-5 w-5 text-slate-500 dark:text-slate-400" />
           <span className="text-slate-600 dark:text-slate-300 text-sm">
             חיפוש שאלות לפי מבחן, נושא או טקסט...
           </span>
+        </Link>
+
+        <Link
+          to="/c/$courseId/upload"
+          params={{ courseId }}
+          className="flex items-center gap-3 bg-gradient-to-l from-emerald-500 to-teal-500 text-white rounded-xl px-4 py-3 mb-5 shadow-sm active:scale-[0.99] transition"
+        >
+          <Upload className="h-5 w-5" />
+          <div className="flex-1 min-w-0">
+            <div className="font-semibold text-sm">העלה מבחן חדש (PDF)</div>
+            <div className="text-xs opacity-90">נסמן את התשובות לפי המאגר</div>
+          </div>
+          <span className="text-xl opacity-80">←</span>
         </Link>
 
         {inProgress.length > 0 && (
