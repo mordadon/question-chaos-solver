@@ -25,10 +25,9 @@ function cleanPdfText(value: string): string {
 }
 
 function stripExamFooter(value: string): string {
-  return value
-    .replace(/\s+מספר\s+עמוד\s+\d+.*$/g, "")
-    .replace(/\s+מספר\s+גרסה\s*:?.*$/g, "")
-    .trim();
+  const footerStart = value.search(/\s+(?:מספר\s+עמוד|מספר\s+גרסה|תאריך\s+בחינה|שם\s+הקורס)\b/);
+  const withoutFooter = footerStart >= 0 ? value.slice(0, footerStart) : value;
+  return withoutFooter.trim();
 }
 
 function buildVisualLine(items: PdfTextItem[]): string {
