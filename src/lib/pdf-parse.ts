@@ -7,11 +7,11 @@ export type ParsedQuestion = {
 
 async function loadPdfjs() {
   const pdfjs: any = await import("pdfjs-dist/build/pdf.mjs");
-  // Use CDN worker matching the installed version — avoids Vite worker bundling issues
-  const version = pdfjs.version || "6.1.200";
-  pdfjs.GlobalWorkerOptions.workerSrc = `https://cdn.jsdelivr.net/npm/pdfjs-dist@${version}/build/pdf.worker.mjs`;
+  const version = pdfjs.version || "4.8.69";
+  pdfjs.GlobalWorkerOptions.workerSrc = `https://cdn.jsdelivr.net/npm/pdfjs-dist@${version}/build/pdf.worker.min.mjs`;
   return pdfjs;
 }
+
 
 async function extractTextPerPage(file: File): Promise<string[]> {
   const pdfjs: any = await loadPdfjs();
