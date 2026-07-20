@@ -31,7 +31,9 @@ function UploadPage() {
   const [busy, setBusy] = useState(false);
   const [rows, setRows] = useState<Row[] | null>(null);
   const [usedOcr, setUsedOcr] = useState(false);
+  const [strongOcr, setStrongOcr] = useState(false);
   const [rawSample, setRawSample] = useState<string>("");
+  const [lastFile, setLastFile] = useState<File | null>(null);
 
   if (!course) {
     return (
@@ -41,23 +43,30 @@ function UploadPage() {
     );
   }
 
-  async function onFile(f: File | null) {
+  async function onFile(f: File | null, opts?: { forceStrongOcr?: boolean }) {
     if (!f) return;
     setBusy(true);
     setRows(null);
-    setStatus("מפרסר את הקובץ...");
+    setLastFile(f);
+    setStatus(opts?.forceStrongOcr ? "מריץ OCR חזק..." : "מפרסר את הקובץ...");
     try {
       const [{ parseExamPdf }, { matchQuestion }] = await Promise.all([
         import("@/lib/pdf-parse"),
         import("@/lib/matcher"),
       ]);
-      const { questions, usedOcr, rawSample } = await parseExamPdf(f, (m) => setStatus(m));
+      const { questions, usedOcr, strongOcr, rawSample } = await parseExamPdf(
+        f,
+        (m) => setStatus(m),
+        { forceStrongOcr: opts?.forceStrongOcr },
+      );
       setUsedOcr(usedOcr);
+      setStrongOcr(!!strongOcr);
       setRawSample(rawSample || "");
       setStatus(`מחפש התאמות במאגר (${questions.length} שאלות)...`);
       const rs: Row[] = questions.map((q) => ({
         q,
         m: matchQuestion(courseId, q.text, q.answers),
+
       }));
       setRows(rs);
       setStatus("");
