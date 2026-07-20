@@ -151,6 +151,21 @@ export function listInProgress(courseId: string): { mode: string; p: Progress }[
   return out.sort((a, b) => b.p.savedAt - a.p.savedAt);
 }
 
+// ---- Last results (per course+mode, persisted so refresh keeps results page) ----
+export type LastResult = {
+  title: string;
+  feedback: "immediate" | "final";
+  questions: QuizQuestion[];
+  answers: (number | null)[];
+  savedAt: number;
+};
+export function saveLastResult(courseId: string, mode: string, r: LastResult) {
+  writeJSON(ns(courseId, `result:${mode}`), r);
+}
+export function loadLastResult(courseId: string, mode: string): LastResult | null {
+  return readJSON<LastResult | null>(ns(courseId, `result:${mode}`), null);
+}
+
 // ---- Theme (global) ----
 export type Theme = "light" | "dark";
 export function getTheme(): Theme {
