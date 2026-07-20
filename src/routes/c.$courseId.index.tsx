@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Search, Star, XCircle, PlayCircle, History, Trash2, Upload } from "lucide-react";
+import { Search, Star, XCircle, PlayCircle, History, Trash2, Upload, ClipboardCheck } from "lucide-react";
 import { getCourse } from "@/data/courses";
 import { getExams, getTotal } from "@/lib/quiz";
 import {
@@ -99,6 +99,19 @@ function CourseHome() {
           <div className="flex-1 min-w-0">
             <div className="font-semibold text-sm">העלה מבחן חדש (PDF)</div>
             <div className="text-xs opacity-90">נסמן את התשובות לפי המאגר</div>
+          </div>
+          <span className="text-xl opacity-80">←</span>
+        </Link>
+
+        <Link
+          to="/c/$courseId/exam-check"
+          params={{ courseId }}
+          className="flex items-center gap-3 bg-gradient-to-l from-violet-600 to-fuchsia-600 text-white rounded-xl px-4 py-3 mb-5 shadow-sm active:scale-[0.99] transition"
+        >
+          <ClipboardCheck className="h-5 w-5" />
+          <div className="flex-1 min-w-0">
+            <div className="font-semibold text-sm">בדיקת מבחנים</div>
+            <div className="text-xs opacity-90">מבחן 20/07/2026 כבר מסומן לפי המאגר</div>
           </div>
           <span className="text-xl opacity-80">←</span>
         </Link>
