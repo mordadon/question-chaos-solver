@@ -174,6 +174,13 @@ function QuizPage() {
 
     const payload = { courseId, mode, title, feedback, questions, answers };
     sessionStorage.setItem("quiz-results", JSON.stringify(payload));
+    saveLastResult(courseId, mode, {
+      title,
+      feedback,
+      questions,
+      answers,
+      savedAt: Date.now(),
+    });
     clearProgress(courseId, mode);
     navigate({ to: "/c/$courseId/results/$mode", params: { courseId, mode } });
   }
