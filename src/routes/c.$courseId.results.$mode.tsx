@@ -1,8 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
-import { Star, RotateCw } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Star, RotateCw, ChevronRight, ChevronLeft, List, Flag } from "lucide-react";
 import type { QuizQuestion } from "@/lib/quiz";
-import { isMarked, toggleMarked } from "@/lib/storage";
+import { isMarked, loadLastResult, toggleMarked } from "@/lib/storage";
 import { TopBar } from "@/components/TopBar";
 
 export const Route = createFileRoute("/c/$courseId/results/$mode")({
@@ -23,19 +23,53 @@ type Payload = {
 function ResultsPage() {
   const { courseId, mode } = Route.useParams();
   const [data, setData] = useState<Payload | null>(null);
+  const [view, setView] = useState<"single" | "list">("single");
   const [filter, setFilter] = useState<"all" | "wrong">("all");
+  const [idx, setIdx] = useState(0);
   const [marks, setMarks] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
-    const raw = sessionStorage.getItem("quiz-results");
-    if (raw) {
-      const d: Payload = JSON.parse(raw);
-      setData(d);
+    // Prefer sessionStorage (freshest), fall back to persisted last result
+    // so the results page survives a browser refresh.
+    let payload: Payload | null = null;
+    try {
+      const raw = sessionStorage.getItem("quiz-results");
+      if (raw) {
+        const d = JSON.parse(raw) as Payload;
+        if (d.courseId === courseId && d.mode === mode) payload = d;
+      }
+    } catch {
+      /* ignore */
+    }
+    if (!payload) {
+      const saved = loadLastResult(courseId, mode);
+      if (saved) {
+        payload = {
+          courseId,
+          mode,
+          title: saved.title,
+          feedback: saved.feedback,
+          questions: saved.questions,
+          answers: saved.answers,
+        };
+      }
+    }
+    if (payload) {
+      setData(payload);
       const m: Record<string, boolean> = {};
-      d.questions.forEach((q) => (m[q.key] = isMarked(courseId, q.key)));
+      payload.questions.forEach((q) => (m[q.key] = isMarked(courseId, q.key)));
       setMarks(m);
     }
-  }, [courseId]);
+  }, [courseId, mode]);
+
+  const rows = useMemo(() => {
+    if (!data) return [];
+    return data.questions.map((q, i) => {
+      const sel = data.answers[i];
+      const isCorrect = sel !== null && !!q.options[sel]?.isCorrect;
+      return { q, sel, isCorrect, i };
+    });
+  }, [data]);
 
   if (!data) {
     return (
@@ -51,16 +85,17 @@ function ResultsPage() {
   }
 
   const total = data.questions.length;
-  let correct = 0;
-  const rows = data.questions.map((q, i) => {
-    const sel = data.answers[i];
-    const isCorrect = sel !== null && q.options[sel]?.isCorrect;
-    if (isCorrect) correct++;
-    return { q, sel, isCorrect };
-  });
+  const correct = rows.filter((r) => r.isCorrect).length;
   const pct = Math.round((correct / total) * 100);
   const wrongRows = rows.filter((r) => !r.isCorrect);
   const shown = filter === "wrong" ? wrongRows : rows;
+
+  function toggleStar(key: string) {
+    const now = toggleMarked(courseId, key);
+    setMarks((m) => ({ ...m, [key]: now }));
+  }
+
+  const cur = rows[idx];
 
   return (
     <div className="min-h-screen pb-12" dir="rtl">
@@ -84,107 +119,227 @@ function ResultsPage() {
 
         <div className="mt-5 flex flex-wrap gap-2">
           <button
-            onClick={() => setFilter("all")}
+            onClick={() => setView("single")}
             className={`px-3 py-2 rounded-md text-sm font-medium ${
-              filter === "all"
+              view === "single"
                 ? "bg-slate-900 text-white"
                 : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-600"
             }`}
           >
-            הכול ({total})
+            שאלה אחר שאלה
           </button>
           <button
-            onClick={() => setFilter("wrong")}
-            className={`px-3 py-2 rounded-md text-sm font-medium ${
-              filter === "wrong"
+            onClick={() => setView("list")}
+            className={`px-3 py-2 rounded-md text-sm font-medium flex items-center gap-1 ${
+              view === "list"
                 ? "bg-slate-900 text-white"
                 : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-600"
             }`}
           >
-            טעויות ({wrongRows.length})
+            <List className="h-4 w-4" /> רשימה
           </button>
           {wrongRows.length > 0 && (
             <Link
               to="/c/$courseId/quiz/$mode"
               params={{ courseId, mode: "wrong" }}
               search={{ feedback: data.feedback }}
-              className="px-3 py-2 rounded-md bg-rose-600 hover:bg-rose-700 text-white text-sm font-bold flex items-center gap-1"
+              className="mr-auto px-3 py-2 rounded-md bg-rose-600 hover:bg-rose-700 text-white text-sm font-bold flex items-center gap-1"
             >
-              <RotateCw className="h-4 w-4" /> תרגל טעויות
+              <RotateCw className="h-4 w-4" /> תרגל טעויות ({wrongRows.length})
             </Link>
           )}
-          <Link
-            to="/c/$courseId/quiz/$mode"
-            params={{ courseId, mode }}
-            search={{ feedback: data.feedback }}
-            className="mr-auto px-3 py-2 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium"
-          >
-            התחל מחדש
-          </Link>
         </div>
 
-        <div className="mt-4 space-y-3">
-          {shown.map(({ q, sel, isCorrect }, i) => (
-            <div
-              key={q.key}
-              className={`bg-white dark:bg-slate-800 rounded-lg border-2 p-3 sm:p-4 ${
-                isCorrect
-                  ? "border-emerald-200 dark:border-emerald-800"
-                  : "border-rose-200 dark:border-rose-800"
-              }`}
-            >
-              <div className="flex items-center justify-between gap-2 mb-2 text-xs">
-                <span className="text-slate-500 dark:text-slate-400 truncate">
-                  {q.examLabel} · #{q.num}
-                </span>
-                <div className="flex items-center gap-2 shrink-0">
-                  <span
-                    className={`px-2 py-0.5 rounded text-white text-[10px] font-bold ${
-                      isCorrect ? "bg-emerald-600" : "bg-rose-600"
-                    }`}
-                  >
-                    {isCorrect ? "נכון" : "שגוי"}
-                  </span>
-                  <button
-                    onClick={() => {
-                      const now = toggleMarked(courseId, q.key);
-                      setMarks((m) => ({ ...m, [q.key]: now }));
-                    }}
-                    className={marks[q.key] ? "text-amber-500" : "text-slate-300 dark:text-slate-500"}
-                    aria-label="סמן"
-                  >
-                    <Star className={`h-5 w-5 ${marks[q.key] ? "fill-current" : ""}`} />
-                  </button>
-                </div>
-              </div>
-              <div className="font-medium text-slate-900 dark:text-slate-100 mb-3 text-sm sm:text-base">
-                {i + 1}. {q.text}
-              </div>
-              <div className="space-y-1.5 text-sm">
-                {q.options.map((opt, j) => {
-                  let cls = "p-2 rounded flex items-start gap-2 ";
-                  if (opt.isCorrect)
-                    cls +=
-                      "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-200";
-                  else if (sel === j)
-                    cls += "bg-rose-50 dark:bg-rose-950/40 text-rose-900 dark:text-rose-200";
-                  else cls += "text-slate-600 dark:text-slate-400";
-                  return (
-                    <div key={j} className={cls}>
-                      <span className="font-bold">{LETTERS[j]}.</span>
-                      <span className="flex-1">{opt.text}</span>
-                      {opt.isCorrect && <span>✓</span>}
-                      {sel === j && !opt.isCorrect && <span>✗</span>}
-                    </div>
-                  );
-                })}
-                {sel === null && (
-                  <div className="text-xs text-slate-500 italic">לא ענית על שאלה זו</div>
-                )}
-              </div>
-            </div>
-          ))}
+        {/* Question map with flags for wrong answers */}
+        <div className="mt-4 bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-3">
+          <div className="text-xs text-slate-500 dark:text-slate-400 mb-2">
+            מפת שאלות — לחץ לניווט
+          </div>
+          <div className="grid grid-cols-8 sm:grid-cols-12 gap-1.5">
+            {rows.map((r) => {
+              const isCur = view === "single" && r.i === idx;
+              let cls = "aspect-square rounded-md text-[11px] font-bold border-2 relative ";
+              if (isCur) cls += "ring-2 ring-blue-600 ";
+              if (r.isCorrect) cls += "bg-emerald-500 text-white border-emerald-500";
+              else cls += "bg-rose-500 text-white border-rose-500";
+              return (
+                <button
+                  key={r.q.key}
+                  onClick={() => {
+                    setIdx(r.i);
+                    setView("single");
+                  }}
+                  className={cls}
+                  aria-label={`שאלה ${r.i + 1} — ${r.isCorrect ? "נכון" : "שגוי"}`}
+                >
+                  {r.i + 1}
+                  {!r.isCorrect && (
+                    <Flag className="absolute -top-1 -left-1 h-3 w-3 text-amber-300 fill-amber-400" />
+                  )}
+                </button>
+              );
+            })}
+          </div>
         </div>
+
+        {view === "single" ? (
+          <div className="mt-4">
+            <QuestionCard
+              q={cur.q}
+              sel={cur.sel}
+              isCorrect={cur.isCorrect}
+              index={cur.i}
+              starred={!!marks[cur.q.key]}
+              onToggleStar={() => toggleStar(cur.q.key)}
+            />
+            <div className="mt-3 flex items-center gap-2">
+              <button
+                onClick={() => setIdx((v) => Math.max(0, v - 1))}
+                disabled={idx === 0}
+                className="flex-1 px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 disabled:opacity-40 text-sm font-medium flex items-center justify-center gap-1"
+              >
+                <ChevronRight className="h-4 w-4" /> הקודמת
+              </button>
+              <div className="text-sm text-slate-600 dark:text-slate-300 shrink-0 px-2">
+                {idx + 1} / {total}
+              </div>
+              <button
+                onClick={() => setIdx((v) => Math.min(total - 1, v + 1))}
+                disabled={idx === total - 1}
+                className="flex-1 px-3 py-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold disabled:opacity-40 flex items-center justify-center gap-1"
+              >
+                הבאה <ChevronLeft className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="mt-4">
+            <div className="mb-3 flex gap-2">
+              <button
+                onClick={() => setFilter("all")}
+                className={`px-3 py-1.5 rounded-md text-xs font-medium ${
+                  filter === "all"
+                    ? "bg-slate-900 text-white"
+                    : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-600"
+                }`}
+              >
+                הכול ({total})
+              </button>
+              <button
+                onClick={() => setFilter("wrong")}
+                className={`px-3 py-1.5 rounded-md text-xs font-medium ${
+                  filter === "wrong"
+                    ? "bg-slate-900 text-white"
+                    : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-600"
+                }`}
+              >
+                טעויות ({wrongRows.length})
+              </button>
+            </div>
+            <div className="space-y-3">
+              {shown.map((r) => (
+                <QuestionCard
+                  key={r.q.key}
+                  q={r.q}
+                  sel={r.sel}
+                  isCorrect={r.isCorrect}
+                  index={r.i}
+                  starred={!!marks[r.q.key]}
+                  onToggleStar={() => toggleStar(r.q.key)}
+                />
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function QuestionCard({
+  q,
+  sel,
+  isCorrect,
+  index,
+  starred,
+  onToggleStar,
+}: {
+  q: QuizQuestion;
+  sel: number | null;
+  isCorrect: boolean;
+  index: number;
+  starred: boolean;
+  onToggleStar: () => void;
+}) {
+  return (
+    <div
+      className={`bg-white dark:bg-slate-800 rounded-lg border-2 p-3 sm:p-4 ${
+        isCorrect
+          ? "border-emerald-200 dark:border-emerald-800"
+          : "border-rose-300 dark:border-rose-800"
+      }`}
+    >
+      <div className="flex items-center justify-between gap-2 mb-2 text-xs">
+        <span className="text-slate-500 dark:text-slate-400 truncate">
+          {q.examLabel} · #{q.num}
+        </span>
+        <div className="flex items-center gap-2 shrink-0">
+          <span
+            className={`px-2 py-0.5 rounded text-white text-[10px] font-bold flex items-center gap-1 ${
+              isCorrect ? "bg-emerald-600" : "bg-rose-600"
+            }`}
+          >
+            {!isCorrect && <Flag className="h-3 w-3" />}
+            {isCorrect ? "נכון" : "שגוי"}
+          </span>
+          <button
+            onClick={onToggleStar}
+            className={starred ? "text-amber-500" : "text-slate-300 dark:text-slate-500"}
+            aria-label="סמן"
+          >
+            <Star className={`h-5 w-5 ${starred ? "fill-current" : ""}`} />
+          </button>
+        </div>
+      </div>
+      <div className="font-medium text-slate-900 dark:text-slate-100 mb-3 text-sm sm:text-base">
+        {index + 1}. {q.text}
+      </div>
+      <div className="space-y-1.5 text-sm">
+        {q.options.map((opt, j) => {
+          const isUserPick = sel === j;
+          let cls = "p-2 rounded flex items-start gap-2 border ";
+          if (opt.isCorrect)
+            cls +=
+              "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-200 border-emerald-300 dark:border-emerald-700";
+          else if (isUserPick)
+            cls +=
+              "bg-rose-50 dark:bg-rose-950/40 text-rose-900 dark:text-rose-200 border-rose-300 dark:border-rose-700";
+          else cls += "text-slate-600 dark:text-slate-400 border-transparent";
+          return (
+            <div key={j} className={cls}>
+              <span className="font-bold">{LETTERS[j]}.</span>
+              <span className="flex-1">{opt.text}</span>
+              {opt.isCorrect && (
+                <span className="text-emerald-700 dark:text-emerald-300 font-bold shrink-0">
+                  ✓ נכונה
+                </span>
+              )}
+              {isUserPick && !opt.isCorrect && (
+                <span className="text-rose-700 dark:text-rose-300 font-bold shrink-0">
+                  ✗ הבחירה שלך
+                </span>
+              )}
+              {isUserPick && opt.isCorrect && (
+                <span className="text-emerald-700 dark:text-emerald-300 font-bold shrink-0">
+                  ← הבחירה שלך
+                </span>
+              )}
+            </div>
+          );
+        })}
+        {sel === null && (
+          <div className="text-xs text-slate-500 italic">לא ענית על שאלה זו</div>
+        )}
       </div>
     </div>
   );

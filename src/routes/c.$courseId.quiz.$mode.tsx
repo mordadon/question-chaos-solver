@@ -12,6 +12,7 @@ import {
   isMarked,
   loadProgress,
   removeWrong,
+  saveLastResult,
   saveProgress,
   toggleMarked,
 } from "@/lib/storage";
@@ -39,15 +40,15 @@ function buildForMode(courseId: string, mode: string) {
 
 function QuizPage() {
   const { courseId, mode } = Route.useParams();
-  const { feedback, resume } = Route.useSearch();
+  const { feedback } = Route.useSearch();
   const navigate = useNavigate();
 
   const initial = useMemo(() => {
-    if (resume) {
-      const p = loadProgress(courseId, mode);
-      if (p) {
-        return { title: p.title, questions: p.questions, answers: p.answers, idx: p.idx };
-      }
+    // Always resume existing progress if present — refreshing or leaving
+    // and returning must preserve the user's selections and position.
+    const saved = loadProgress(courseId, mode);
+    if (saved) {
+      return { title: saved.title, questions: saved.questions, answers: saved.answers, idx: saved.idx };
     }
     const q = buildForMode(courseId, mode);
     if (!q) return null;
@@ -57,7 +58,7 @@ function QuizPage() {
       answers: new Array(q.questions.length).fill(null) as (number | null)[],
       idx: 0,
     };
-  }, [courseId, mode, resume]);
+  }, [courseId, mode]);
 
   const [questions] = useState<QuizQuestion[] | null>(initial?.questions ?? null);
   const [title] = useState<string>(initial?.title ?? "");
@@ -173,6 +174,13 @@ function QuizPage() {
 
     const payload = { courseId, mode, title, feedback, questions, answers };
     sessionStorage.setItem("quiz-results", JSON.stringify(payload));
+    saveLastResult(courseId, mode, {
+      title,
+      feedback,
+      questions,
+      answers,
+      savedAt: Date.now(),
+    });
     clearProgress(courseId, mode);
     navigate({ to: "/c/$courseId/results/$mode", params: { courseId, mode } });
   }
