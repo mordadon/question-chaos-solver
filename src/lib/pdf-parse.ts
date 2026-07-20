@@ -12,6 +12,59 @@ async function loadPdfjs() {
   return pdfjs;
 }
 
+type PdfTextItem = {
+  str: string;
+  x: number;
+  y: number;
+  width: number;
+  dir?: string;
+};
+
+function cleanPdfText(value: string): string {
+  return value.replace(/[\u200f\u200e\u202a-\u202e]/g, "").trim();
+}
+
+function stripExamFooter(value: string): string {
+  const footerStart = value.search(/(?:^|\s)(?:מספר\s+עמוד|מספר\s+גרסה|תאריך\s+בחינה|שם\s+הקורס)/);
+  const withoutFooter = footerStart >= 0 ? value.slice(0, footerStart) : value;
+  return withoutFooter.trim();
+}
+
+function isExamFooterLine(line: string): boolean {
+  return /^(?:מספר\s+גרסה|מספר\s+עמוד|Page\s+\d+|תאריך\s+בחינה|שם\s+הקורס|שם\s+המרצה|מסלול\s+לימודים|מספר\s+נבחן|\d{1,2})\b/.test(
+    line,
+  );
+}
+
+function buildVisualLine(items: PdfTextItem[]): string {
+  const glyphs = items.filter((item) => item.str);
+  if (!glyphs.length) return "";
+
+  const rtlCount = glyphs.filter((item) => item.dir === "rtl" || /[א-ת]/.test(item.str)).length;
+  const isRtl = rtlCount >= glyphs.length / 2;
+
+  glyphs.sort((a, b) => (isRtl ? b.x - a.x : a.x - b.x));
+
+  let line = "";
+  let prev: PdfTextItem | null = null;
+
+  for (const item of glyphs) {
+    if (prev) {
+      const gap = isRtl ? prev.x - (item.x + item.width) : item.x - (prev.x + prev.width);
+      const shouldSpace = gap > 2.2 && !/^[.,;:!?\])}'׳]/.test(item.str);
+      if (shouldSpace) line += " ";
+    }
+    line += item.str;
+    prev = item;
+  }
+
+  return line
+    .replace(/\s+/g, " ")
+    .replace(/\s+([.,;:!?])/g, "$1")
+    .replace(/([\[(])\s+/g, "$1")
+    .trim();
+}
+
 
 async function extractTextPerPage(file: File): Promise<string[]> {
   const pdfjs: any = await loadPdfjs();
@@ -21,27 +74,34 @@ async function extractTextPerPage(file: File): Promise<string[]> {
   for (let i = 1; i <= doc.numPages; i++) {
     const page = await doc.getPage(i);
     const content = await page.getTextContent();
-    // Group items by y position to build lines
-    const items = (content.items as any[]).map((it) => ({
-      str: it.str as string,
-      x: it.transform[4] as number,
-      y: it.transform[5] as number,
-    }));
-    // Sort top-to-bottom, then right-to-left (Hebrew RTL: larger x first)
-    items.sort((a, b) => (b.y === a.y ? b.x - a.x : b.y - a.y));
+    const items: PdfTextItem[] = (content.items as any[])
+      .map((it) => ({
+        str: cleanPdfText(String(it.str || "")),
+        x: it.transform[4] as number,
+        y: it.transform[5] as number,
+        width: Math.abs((it.width as number) || 0),
+        dir: it.dir as string | undefined,
+      }))
+      .filter((it) => it.str);
+
+    // Group items by y position to build visual lines. Some Hebrew PDFs emit one
+    // glyph per item; joining items with spaces turns "שאלה" into "ש א ל ה".
+    // Reconstruct each line by coordinates instead.
+    items.sort((a, b) => b.y - a.y);
     const lines: string[] = [];
     let curY: number | null = null;
-    let curParts: string[] = [];
+    let curItems: PdfTextItem[] = [];
     const flush = () => {
-      if (curParts.length) lines.push(curParts.join(" ").replace(/\s+/g, " ").trim());
-      curParts = [];
+      const line = buildVisualLine(curItems);
+      if (line) lines.push(line);
+      curItems = [];
     };
     for (const it of items) {
-      if (curY === null || Math.abs(it.y - curY) > 2) {
+      if (curY === null || Math.abs(it.y - curY) > 3) {
         flush();
         curY = it.y;
       }
-      if (it.str.trim()) curParts.push(it.str);
+      curItems.push(it);
     }
     flush();
     pages.push(lines.join("\n"));
@@ -93,14 +153,13 @@ async function ocrPages(
 
 // Split raw text into ParsedQuestion[] using number + answer prefixes
 export function splitQuestions(raw: string): ParsedQuestion[] {
-  // Very tolerant answer prefix: optional paren/dot around Hebrew letter,
-  // optional trailing dot/paren/colon/dash, then space or end.
-  const ansPrefix = /^\s*[\(\[]?\s*([אבגד])\s*[.\):\-\]]?\s+(.*)$/;
-  const ansPrefixLoose = /^\s*[.\)\-:]?\s*([אבגד])\s*[.\)\-:]?\s*(.*)$/;
+  // Answer prefix: א./א)/א: or a bare letter followed by whitespace. Do not
+  // treat regular question text starting with א/ב/ג/ד as an answer.
+  const ansPrefix = /^\s*[\(\[]?\s*([אבגד])(?:\s*[.\):\-\]]\s*|\s+)(.*)$/;
 
   const lines = raw
     .split("\n")
-    .map((l) => l.replace(/[\u200f\u200e\u202a-\u202e]/g, "").trim())
+    .map((l) => cleanPdfText(l))
     .filter(Boolean);
 
   type Block = { num: number; textLines: string[]; answers: string[] };
@@ -109,32 +168,35 @@ export function splitQuestions(raw: string): ParsedQuestion[] {
   let curAnsIdx = -1;
 
   const startQ = /^\s*(\d{1,3})\s*[.\)\-:]\s*(.*)$/;
+  const headerQ = /^\s*(?:\*+\s*)?שאלה\s+מס\s*[׳']?\s*(?:[.:-]?\s*)?(\d{1,3})(?:\D.*)?$/;
   const ORDER = ["א", "ב", "ג", "ד"];
 
   for (const line of lines) {
-    const qm = line.match(startQ);
-    if (qm && (!cur || cur.answers.length >= 2)) {
+    const hm = line.match(headerQ);
+    const qm = hm ? null : line.match(startQ);
+    if (hm || (qm && (!cur || cur.answers.length >= 2))) {
       if (cur) blocks.push(cur);
-      cur = { num: parseInt(qm[1], 10), textLines: [], answers: [] };
+      cur = { num: parseInt(hm?.[1] ?? qm?.[1] ?? "0", 10), textLines: [], answers: [] };
       curAnsIdx = -1;
-      if (qm[2]) cur.textLines.push(qm[2]);
+      if (qm?.[2]) cur.textLines.push(qm[2]);
       continue;
     }
     if (!cur) continue;
+    if (isExamFooterLine(line)) continue;
 
     let am = line.match(ansPrefix);
-    if (!am) {
-      const expected = ORDER[cur.answers.length];
-      const rm = line.match(ansPrefixLoose);
-      if (rm && rm[1] === expected) am = rm;
-    }
-    if (am) {
+    const expected = ORDER[cur.answers.length];
+    const answerText = (am?.[2] || "").trim();
+    const looksLikeInitialsQuestion =
+      cur.answers.length === 0 && cur.textLines.length === 0 && /^[א-ת][.,)]/.test(answerText);
+
+    if (am && am[1] === expected && !looksLikeInitialsQuestion) {
       curAnsIdx = cur.answers.length;
-      cur.answers.push((am[2] || "").trim());
+      cur.answers.push(answerText);
     } else if (curAnsIdx >= 0 && cur.answers.length > 0) {
-      cur.answers[curAnsIdx] += " " + line;
+      cur.answers[curAnsIdx] += " " + stripExamFooter(line);
     } else {
-      cur.textLines.push(line);
+      cur.textLines.push(stripExamFooter(line));
     }
   }
   if (cur) blocks.push(cur);
@@ -146,8 +208,8 @@ export function splitQuestions(raw: string): ParsedQuestion[] {
       while (answers.length < 4) answers.push("");
       return {
         num: b.num,
-        text: b.textLines.join(" ").replace(/\s+/g, " ").trim(),
-        answers: answers.map((a) => a.replace(/\s+/g, " ").trim()),
+        text: stripExamFooter(b.textLines.join(" ").replace(/\s+/g, " ")),
+        answers: answers.map((a) => stripExamFooter(a.replace(/\s+/g, " "))),
       };
     });
 }
