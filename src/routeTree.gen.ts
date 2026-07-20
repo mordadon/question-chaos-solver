@@ -9,27 +9,149 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as IndexRouteImport } from './routes/index'
+import { Route as CCourseIdIndexRouteImport } from './routes/c.$courseId.index'
+import { Route as CCourseIdBrowseRouteImport } from './routes/c.$courseId.browse'
+import { Route as CCourseIdQuizModeRouteImport } from './routes/c.$courseId.quiz.$mode'
+import { Route as CCourseIdQuizModeResultsRouteImport } from './routes/c.$courseId.quiz.$mode.results'
 
-export interface FileRoutesByFullPath {}
-export interface FileRoutesByTo {}
+const IndexRoute = IndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CCourseIdIndexRoute = CCourseIdIndexRouteImport.update({
+  id: '/c/$courseId/',
+  path: '/c/$courseId/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CCourseIdBrowseRoute = CCourseIdBrowseRouteImport.update({
+  id: '/c/$courseId/browse',
+  path: '/c/$courseId/browse',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CCourseIdQuizModeRoute = CCourseIdQuizModeRouteImport.update({
+  id: '/c/$courseId/quiz/$mode',
+  path: '/c/$courseId/quiz/$mode',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CCourseIdQuizModeResultsRoute =
+  CCourseIdQuizModeResultsRouteImport.update({
+    id: '/results',
+    path: '/results',
+    getParentRoute: () => CCourseIdQuizModeRoute,
+  } as any)
+
+export interface FileRoutesByFullPath {
+  '/': typeof IndexRoute
+  '/c/$courseId/browse': typeof CCourseIdBrowseRoute
+  '/c/$courseId/': typeof CCourseIdIndexRoute
+  '/c/$courseId/quiz/$mode': typeof CCourseIdQuizModeRouteWithChildren
+  '/c/$courseId/quiz/$mode/results': typeof CCourseIdQuizModeResultsRoute
+}
+export interface FileRoutesByTo {
+  '/': typeof IndexRoute
+  '/c/$courseId/browse': typeof CCourseIdBrowseRoute
+  '/c/$courseId': typeof CCourseIdIndexRoute
+  '/c/$courseId/quiz/$mode': typeof CCourseIdQuizModeRouteWithChildren
+  '/c/$courseId/quiz/$mode/results': typeof CCourseIdQuizModeResultsRoute
+}
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
+  '/': typeof IndexRoute
+  '/c/$courseId/browse': typeof CCourseIdBrowseRoute
+  '/c/$courseId/': typeof CCourseIdIndexRoute
+  '/c/$courseId/quiz/$mode': typeof CCourseIdQuizModeRouteWithChildren
+  '/c/$courseId/quiz/$mode/results': typeof CCourseIdQuizModeResultsRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: never
+  fullPaths:
+    | '/'
+    | '/c/$courseId/browse'
+    | '/c/$courseId/'
+    | '/c/$courseId/quiz/$mode'
+    | '/c/$courseId/quiz/$mode/results'
   fileRoutesByTo: FileRoutesByTo
-  to: never
-  id: '__root__'
+  to:
+    | '/'
+    | '/c/$courseId/browse'
+    | '/c/$courseId'
+    | '/c/$courseId/quiz/$mode'
+    | '/c/$courseId/quiz/$mode/results'
+  id:
+    | '__root__'
+    | '/'
+    | '/c/$courseId/browse'
+    | '/c/$courseId/'
+    | '/c/$courseId/quiz/$mode'
+    | '/c/$courseId/quiz/$mode/results'
   fileRoutesById: FileRoutesById
 }
-export interface RootRouteChildren {}
-
-declare module '@tanstack/react-router' {
-  interface FileRoutesByPath {}
+export interface RootRouteChildren {
+  IndexRoute: typeof IndexRoute
+  CCourseIdBrowseRoute: typeof CCourseIdBrowseRoute
+  CCourseIdIndexRoute: typeof CCourseIdIndexRoute
+  CCourseIdQuizModeRoute: typeof CCourseIdQuizModeRouteWithChildren
 }
 
-const rootRouteChildren: RootRouteChildren = {}
+declare module '@tanstack/react-router' {
+  interface FileRoutesByPath {
+    '/': {
+      id: '/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/c/$courseId/': {
+      id: '/c/$courseId/'
+      path: '/c/$courseId'
+      fullPath: '/c/$courseId/'
+      preLoaderRoute: typeof CCourseIdIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/c/$courseId/browse': {
+      id: '/c/$courseId/browse'
+      path: '/c/$courseId/browse'
+      fullPath: '/c/$courseId/browse'
+      preLoaderRoute: typeof CCourseIdBrowseRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/c/$courseId/quiz/$mode': {
+      id: '/c/$courseId/quiz/$mode'
+      path: '/c/$courseId/quiz/$mode'
+      fullPath: '/c/$courseId/quiz/$mode'
+      preLoaderRoute: typeof CCourseIdQuizModeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/c/$courseId/quiz/$mode/results': {
+      id: '/c/$courseId/quiz/$mode/results'
+      path: '/results'
+      fullPath: '/c/$courseId/quiz/$mode/results'
+      preLoaderRoute: typeof CCourseIdQuizModeResultsRouteImport
+      parentRoute: typeof CCourseIdQuizModeRoute
+    }
+  }
+}
+
+interface CCourseIdQuizModeRouteChildren {
+  CCourseIdQuizModeResultsRoute: typeof CCourseIdQuizModeResultsRoute
+}
+
+const CCourseIdQuizModeRouteChildren: CCourseIdQuizModeRouteChildren = {
+  CCourseIdQuizModeResultsRoute: CCourseIdQuizModeResultsRoute,
+}
+
+const CCourseIdQuizModeRouteWithChildren =
+  CCourseIdQuizModeRoute._addFileChildren(CCourseIdQuizModeRouteChildren)
+
+const rootRouteChildren: RootRouteChildren = {
+  IndexRoute: IndexRoute,
+  CCourseIdBrowseRoute: CCourseIdBrowseRoute,
+  CCourseIdIndexRoute: CCourseIdIndexRoute,
+  CCourseIdQuizModeRoute: CCourseIdQuizModeRouteWithChildren,
+}
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
