@@ -40,7 +40,7 @@ function buildForMode(courseId: string, mode: string) {
 
 function QuizPage() {
   const { courseId, mode } = Route.useParams();
-  const { feedback, resume } = Route.useSearch();
+  const { feedback } = Route.useSearch();
   const navigate = useNavigate();
 
   const initial = useMemo(() => {
