@@ -31,6 +31,7 @@ function UploadPage() {
   const [busy, setBusy] = useState(false);
   const [rows, setRows] = useState<Row[] | null>(null);
   const [usedOcr, setUsedOcr] = useState(false);
+  const [rawSample, setRawSample] = useState<string>("");
 
   if (!course) {
     return (
