@@ -12,6 +12,7 @@ import {
   isMarked,
   loadProgress,
   removeWrong,
+  saveLastResult,
   saveProgress,
   toggleMarked,
 } from "@/lib/storage";
