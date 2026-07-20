@@ -200,3 +200,60 @@ function QuestionCard({ row }: { row: Row }) {
     </div>
   );
 }
+
+function csvEscape(v: string): string {
+  const s = (v ?? "").replace(/\r?\n/g, " ").trim();
+  return `"${s.replace(/"/g, '""')}"`;
+}
+
+function exportRowsToCsv(rows: Row[], courseLabel: string) {
+  const letters = ["א", "ב", "ג", "ד"];
+  const headers = [
+    "מספר",
+    "שאלה",
+    "תשובה א",
+    "תשובה ב",
+    "תשובה ג",
+    "תשובה ד",
+    "תשובה נכונה (אות)",
+    "תשובה נכונה (טקסט)",
+    "סטטוס",
+    "מקור במאגר",
+  ];
+  const lines = [headers.map(csvEscape).join(",")];
+  for (const { q, m } of rows) {
+    const letter = m.found && m.correctIndex != null ? letters[m.correctIndex] : "";
+    const correctText =
+      m.found && m.correctIndex != null ? q.answers[m.correctIndex] ?? "" : "";
+    lines.push(
+      [
+        String(q.num),
+        q.text,
+        q.answers[0] ?? "",
+        q.answers[1] ?? "",
+        q.answers[2] ?? "",
+        q.answers[3] ?? "",
+        letter,
+        correctText,
+        m.found ? "נמצא במאגר" : "לא נמצא",
+        m.bankExamLabel ?? "",
+      ]
+        .map(csvEscape)
+        .join(","),
+    );
+  }
+  // UTF-8 BOM so Excel / Google Sheets detect Hebrew correctly
+  const blob = new Blob(["\uFEFF" + lines.join("\r\n")], {
+    type: "text/csv;charset=utf-8;",
+  });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  const stamp = new Date().toISOString().slice(0, 10);
+  a.href = url;
+  a.download = `מבחן-${courseLabel}-${stamp}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
