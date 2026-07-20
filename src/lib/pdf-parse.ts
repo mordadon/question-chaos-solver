@@ -25,9 +25,15 @@ function cleanPdfText(value: string): string {
 }
 
 function stripExamFooter(value: string): string {
-  const footerStart = value.search(/\s+(?:מספר\s+עמוד|מספר\s+גרסה|תאריך\s+בחינה|שם\s+הקורס)\b/);
+  const footerStart = value.search(/\s+(?:מספר\s+עמוד|מספר\s+גרסה|תאריך\s+בחינה|שם\s+הקורס)/);
   const withoutFooter = footerStart >= 0 ? value.slice(0, footerStart) : value;
   return withoutFooter.trim();
+}
+
+function isExamFooterLine(line: string): boolean {
+  return /^(?:מספר\s+גרסה|מספר\s+עמוד|Page\s+\d+|תאריך\s+בחינה|שם\s+הקורס|שם\s+המרצה|מסלול\s+לימודים|מספר\s+נבחן|\d{1,2})\b/.test(
+    line,
+  );
 }
 
 function buildVisualLine(items: PdfTextItem[]): string {
@@ -176,7 +182,7 @@ export function splitQuestions(raw: string): ParsedQuestion[] {
       continue;
     }
     if (!cur) continue;
-    if (/^(מספר גרסה|מספר עמוד|Page\s+\d+|\d{1,2})\b/.test(line)) continue;
+    if (isExamFooterLine(line)) continue;
 
     let am = line.match(ansPrefix);
     const expected = ORDER[cur.answers.length];
@@ -187,7 +193,7 @@ export function splitQuestions(raw: string): ParsedQuestion[] {
     if (am && am[1] === expected && !looksLikeInitialsQuestion) {
       curAnsIdx = cur.answers.length;
       cur.answers.push(answerText);
-    } else if (curAnsIdx >= 0 && cur.answers.length > 0 && cur.answers.length < 4) {
+    } else if (curAnsIdx >= 0 && cur.answers.length > 0) {
       cur.answers[curAnsIdx] += " " + line;
     } else {
       cur.textLines.push(line);
