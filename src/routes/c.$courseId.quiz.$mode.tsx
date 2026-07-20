@@ -44,11 +44,11 @@ function QuizPage() {
   const navigate = useNavigate();
 
   const initial = useMemo(() => {
-    if (resume) {
-      const p = loadProgress(courseId, mode);
-      if (p) {
-        return { title: p.title, questions: p.questions, answers: p.answers, idx: p.idx };
-      }
+    // Always resume existing progress if present — refreshing or leaving
+    // and returning must preserve the user's selections and position.
+    const saved = loadProgress(courseId, mode);
+    if (saved) {
+      return { title: saved.title, questions: saved.questions, answers: saved.answers, idx: saved.idx };
     }
     const q = buildForMode(courseId, mode);
     if (!q) return null;
@@ -58,7 +58,7 @@ function QuizPage() {
       answers: new Array(q.questions.length).fill(null) as (number | null)[],
       idx: 0,
     };
-  }, [courseId, mode, resume]);
+  }, [courseId, mode]);
 
   const [questions] = useState<QuizQuestion[] | null>(initial?.questions ?? null);
   const [title] = useState<string>(initial?.title ?? "");
