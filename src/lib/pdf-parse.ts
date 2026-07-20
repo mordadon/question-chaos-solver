@@ -143,19 +143,19 @@ export function splitQuestions(raw: string): ParsedQuestion[] {
 export async function parseExamPdf(
   file: File,
   onProgress?: (msg: string) => void,
-): Promise<{ questions: ParsedQuestion[]; usedOcr: boolean }> {
+): Promise<{ questions: ParsedQuestion[]; usedOcr: boolean; rawSample?: string }> {
   onProgress?.("קורא את הקובץ...");
   const pages = await extractTextPerPage(file);
   const totalChars = pages.reduce((s, p) => s + p.length, 0);
   let raw = pages.join("\n");
   let usedOcr = false;
   let questions = splitQuestions(raw);
-  if (totalChars < 200 || questions.length < 5) {
+  if (totalChars < 200 || questions.length < 3) {
     onProgress?.("PDF סרוק — מריץ OCR (עלול לקחת דקה או שתיים)...");
     const ocrPagesText = await ocrPages(file, onProgress);
     raw = ocrPagesText.join("\n");
     usedOcr = true;
     questions = splitQuestions(raw);
   }
-  return { questions, usedOcr };
+  return { questions, usedOcr, rawSample: raw.slice(0, 800) };
 }
