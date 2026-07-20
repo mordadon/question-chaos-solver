@@ -146,8 +146,20 @@ function UploadPage() {
 
 
             {rows.length === 0 && (
-              <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-300 rounded-xl p-4 text-amber-800 dark:text-amber-200 text-sm space-y-2">
-                <div>לא זוהו שאלות בקובץ. ייתכן שהפורמט שונה מהצפוי (מספור שאלה או אותיות א/ב/ג/ד).</div>
+              <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-300 rounded-xl p-4 text-amber-800 dark:text-amber-200 text-sm space-y-3">
+                <div>לא זוהו שאלות בקובץ. אפשר לנסות שוב עם OCR חזק יותר (רזולוציה גבוהה, לוקח יותר זמן).</div>
+                {lastFile && !strongOcr && (
+                  <button
+                    onClick={() => onFile(lastFile, { forceStrongOcr: true })}
+                    disabled={busy}
+                    className="inline-flex items-center gap-1.5 text-sm bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white font-semibold rounded-lg px-3 py-2"
+                  >
+                    <Upload className="h-4 w-4" /> נסה שוב עם OCR חזק
+                  </button>
+                )}
+                {strongOcr && (
+                  <div className="text-xs">כבר הופעל OCR חזק. אם עדיין לא זוהה — הפורמט של ה-PDF שונה מהצפוי.</div>
+                )}
                 {rawSample && (
                   <details className="text-xs">
                     <summary className="cursor-pointer font-semibold">הצג דגימת טקסט שחולץ מה-PDF</summary>
