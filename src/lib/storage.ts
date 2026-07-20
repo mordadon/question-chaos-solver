@@ -1,16 +1,11 @@
-// Local storage helpers — safe on SSR.
+// Local storage helpers — per-course scoped, safe on SSR.
 import type { QuizQuestion } from "@/lib/quiz";
 
-const K = {
-  marked: "pk:marked",
-  wrong: "pk:wrong",
-  history: "pk:history",
-  progressPrefix: "pk:progress:",
-  theme: "pk:theme",
-  fontScale: "pk:fontScale",
-};
-
 const isBrowser = () => typeof window !== "undefined";
+
+function ns(courseId: string, name: string) {
+  return `pk:${courseId}:${name}`;
+}
 
 function readJSON<T>(key: string, fallback: T): T {
   if (!isBrowser()) return fallback;
@@ -31,37 +26,72 @@ function writeJSON(key: string, val: unknown) {
   }
 }
 
+// ---- One-time migration: legacy single-course keys -> public-health course ----
+const MIGRATION_KEY = "pk:migrated:v2";
+export function migrateLegacyStorage(defaultCourseId = "public-health") {
+  if (!isBrowser()) return;
+  try {
+    if (localStorage.getItem(MIGRATION_KEY)) return;
+    const moves: Array<[string, string]> = [
+      ["pk:marked", ns(defaultCourseId, "marked")],
+      ["pk:wrong", ns(defaultCourseId, "wrong")],
+      ["pk:history", ns(defaultCourseId, "history")],
+    ];
+    for (const [from, to] of moves) {
+      const v = localStorage.getItem(from);
+      if (v && !localStorage.getItem(to)) localStorage.setItem(to, v);
+      if (v) localStorage.removeItem(from);
+    }
+    // Progress keys: pk:progress:<mode> -> pk:<course>:progress:<mode>
+    const legacyProgress: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith("pk:progress:")) legacyProgress.push(k);
+    }
+    for (const k of legacyProgress) {
+      const mode = k.slice("pk:progress:".length);
+      const v = localStorage.getItem(k);
+      const to = ns(defaultCourseId, `progress:${mode}`);
+      if (v && !localStorage.getItem(to)) localStorage.setItem(to, v);
+      localStorage.removeItem(k);
+    }
+    localStorage.setItem(MIGRATION_KEY, "1");
+  } catch {
+    /* ignore */
+  }
+}
+
 // ---- Marked (starred) ----
-export function getMarked(): string[] {
-  return readJSON<string[]>(K.marked, []);
+export function getMarked(courseId: string): string[] {
+  return readJSON<string[]>(ns(courseId, "marked"), []);
 }
-export function isMarked(key: string): boolean {
-  return getMarked().includes(key);
+export function isMarked(courseId: string, key: string): boolean {
+  return getMarked(courseId).includes(key);
 }
-export function toggleMarked(key: string): boolean {
-  const cur = new Set(getMarked());
+export function toggleMarked(courseId: string, key: string): boolean {
+  const cur = new Set(getMarked(courseId));
   if (cur.has(key)) cur.delete(key);
   else cur.add(key);
-  writeJSON(K.marked, Array.from(cur));
+  writeJSON(ns(courseId, "marked"), Array.from(cur));
   return cur.has(key);
 }
 
 // ---- Wrong history ----
-export function getWrong(): string[] {
-  return readJSON<string[]>(K.wrong, []);
+export function getWrong(courseId: string): string[] {
+  return readJSON<string[]>(ns(courseId, "wrong"), []);
 }
-export function addWrong(keys: string[]) {
-  const s = new Set(getWrong());
+export function addWrong(courseId: string, keys: string[]) {
+  const s = new Set(getWrong(courseId));
   keys.forEach((k) => s.add(k));
-  writeJSON(K.wrong, Array.from(s));
+  writeJSON(ns(courseId, "wrong"), Array.from(s));
 }
-export function removeWrong(keys: string[]) {
-  const s = new Set(getWrong());
+export function removeWrong(courseId: string, keys: string[]) {
+  const s = new Set(getWrong(courseId));
   keys.forEach((k) => s.delete(k));
-  writeJSON(K.wrong, Array.from(s));
+  writeJSON(ns(courseId, "wrong"), Array.from(s));
 }
-export function clearWrong() {
-  writeJSON(K.wrong, []);
+export function clearWrong(courseId: string) {
+  writeJSON(ns(courseId, "wrong"), []);
 }
 
 // ---- History (exam results) ----
@@ -73,19 +103,19 @@ export type HistoryEntry = {
   correct: number;
   pct: number;
 };
-export function getHistory(): HistoryEntry[] {
-  return readJSON<HistoryEntry[]>(K.history, []);
+export function getHistory(courseId: string): HistoryEntry[] {
+  return readJSON<HistoryEntry[]>(ns(courseId, "history"), []);
 }
-export function addHistory(e: HistoryEntry) {
-  const list = getHistory();
+export function addHistory(courseId: string, e: HistoryEntry) {
+  const list = getHistory(courseId);
   list.unshift(e);
-  writeJSON(K.history, list.slice(0, 50));
+  writeJSON(ns(courseId, "history"), list.slice(0, 50));
 }
-export function clearHistory() {
-  writeJSON(K.history, []);
+export function clearHistory(courseId: string) {
+  writeJSON(ns(courseId, "history"), []);
 }
 
-// ---- In-progress quiz (per mode) ----
+// ---- In-progress quiz (per mode, per course) ----
 export type Progress = {
   title: string;
   feedback: "immediate" | "final";
@@ -94,39 +124,40 @@ export type Progress = {
   idx: number;
   savedAt: number;
 };
-export function saveProgress(mode: string, p: Progress) {
-  writeJSON(K.progressPrefix + mode, p);
+export function saveProgress(courseId: string, mode: string, p: Progress) {
+  writeJSON(ns(courseId, `progress:${mode}`), p);
 }
-export function loadProgress(mode: string): Progress | null {
-  return readJSON<Progress | null>(K.progressPrefix + mode, null);
+export function loadProgress(courseId: string, mode: string): Progress | null {
+  return readJSON<Progress | null>(ns(courseId, `progress:${mode}`), null);
 }
-export function clearProgress(mode: string) {
+export function clearProgress(courseId: string, mode: string) {
   if (!isBrowser()) return;
   try {
-    localStorage.removeItem(K.progressPrefix + mode);
+    localStorage.removeItem(ns(courseId, `progress:${mode}`));
   } catch {
     /* ignore */
   }
 }
-export function listInProgress(): { mode: string; p: Progress }[] {
+export function listInProgress(courseId: string): { mode: string; p: Progress }[] {
   if (!isBrowser()) return [];
+  const prefix = ns(courseId, "progress:");
   const out: { mode: string; p: Progress }[] = [];
   for (let i = 0; i < localStorage.length; i++) {
     const k = localStorage.key(i);
-    if (!k || !k.startsWith(K.progressPrefix)) continue;
+    if (!k || !k.startsWith(prefix)) continue;
     const p = readJSON<Progress | null>(k, null);
-    if (p) out.push({ mode: k.slice(K.progressPrefix.length), p });
+    if (p) out.push({ mode: k.slice(prefix.length), p });
   }
   return out.sort((a, b) => b.p.savedAt - a.p.savedAt);
 }
 
-// ---- Theme ----
+// ---- Theme (global) ----
 export type Theme = "light" | "dark";
 export function getTheme(): Theme {
-  return (readJSON<Theme>(K.theme, "light") as Theme) || "light";
+  return (readJSON<Theme>("pk:theme", "light") as Theme) || "light";
 }
 export function setTheme(t: Theme) {
-  writeJSON(K.theme, t);
+  writeJSON("pk:theme", t);
   applyTheme(t);
 }
 export function applyTheme(t: Theme) {
@@ -136,13 +167,13 @@ export function applyTheme(t: Theme) {
   else root.classList.remove("dark");
 }
 
-// ---- Font scale ----
+// ---- Font scale (global) ----
 export function getFontScale(): number {
-  const v = readJSON<number>(K.fontScale, 1);
+  const v = readJSON<number>("pk:fontScale", 1);
   return typeof v === "number" && v >= 0.85 && v <= 1.5 ? v : 1;
 }
 export function setFontScale(v: number) {
-  writeJSON(K.fontScale, v);
+  writeJSON("pk:fontScale", v);
   applyFontScale(v);
 }
 export function applyFontScale(v: number) {

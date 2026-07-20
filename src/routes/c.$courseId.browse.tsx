@@ -1,26 +1,29 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { Star } from "lucide-react";
+import { getCourse } from "@/data/courses";
 import { getExams } from "@/lib/quiz";
 import { getAllItems, getAllTopics, getAllTypes } from "@/lib/browse";
-import { getMarked, getWrong, isMarked, toggleMarked } from "@/lib/storage";
+import { getMarked, getWrong, toggleMarked } from "@/lib/storage";
 import { TopBar } from "@/components/TopBar";
 
-export const Route = createFileRoute("/browse")({
+export const Route = createFileRoute("/c/$courseId/browse")({
   component: Browse,
   head: () => ({
     meta: [
-      { title: "חיפוש שאלות — מאגר בריאות הציבור" },
+      { title: "חיפוש שאלות" },
       { name: "description", content: "חיפוש וסינון של שאלות לפי מבחן, נושא וסוג שאלה." },
     ],
   }),
 });
 
 function Browse() {
-  const exams = getExams();
-  const items = getAllItems();
-  const topics = getAllTopics();
-  const types = getAllTypes();
+  const { courseId } = Route.useParams();
+  const course = getCourse(courseId);
+  const exams = useMemo(() => (course ? getExams(courseId) : []), [courseId, course]);
+  const items = useMemo(() => (course ? getAllItems(courseId) : []), [courseId, course]);
+  const topics = useMemo(() => (course ? getAllTopics(courseId) : []), [courseId, course]);
+  const types = useMemo(() => (course ? getAllTypes(courseId) : []), [courseId, course]);
 
   const [q, setQ] = useState("");
   const [examId, setExamId] = useState("");
@@ -32,9 +35,9 @@ function Browse() {
   const [wrongSet, setWrongSet] = useState<Set<string>>(new Set());
 
   useEffect(() => {
-    setMarks(new Set(getMarked()));
-    setWrongSet(new Set(getWrong()));
-  }, []);
+    setMarks(new Set(getMarked(courseId)));
+    setWrongSet(new Set(getWrong(courseId)));
+  }, [courseId]);
 
   const terms = useMemo(
     () => q.trim().toLowerCase().split(/\s+/).filter(Boolean),
@@ -60,9 +63,17 @@ function Browse() {
   const shown = filtered.slice(0, MAX);
   const hasFilter = q || examId || topic || qType || special;
 
+  if (!course) {
+    return (
+      <div className="p-8 text-center" dir="rtl">
+        קורס לא נמצא. <Link to="/" className="text-blue-600 underline">חזרה</Link>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen" dir="rtl">
-      <TopBar title="חיפוש שאלות" back />
+      <TopBar title="חיפוש שאלות" backTo={{ to: "/c/$courseId", params: { courseId } }} />
 
       <div className="mx-auto max-w-5xl px-3 py-4">
         <div className="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 p-3 mb-4 space-y-3">
@@ -115,7 +126,7 @@ function Browse() {
                 <div className="flex items-start p-3 gap-2">
                   <button
                     onClick={() => {
-                      const now = toggleMarked(it.key);
+                      const now = toggleMarked(courseId, it.key);
                       const s = new Set(marks);
                       if (now) s.add(it.key); else s.delete(it.key);
                       setMarks(s);

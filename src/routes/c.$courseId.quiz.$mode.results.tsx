@@ -5,13 +5,14 @@ import type { QuizQuestion } from "@/lib/quiz";
 import { isMarked, toggleMarked } from "@/lib/storage";
 import { TopBar } from "@/components/TopBar";
 
-export const Route = createFileRoute("/quiz/$mode/results")({
+export const Route = createFileRoute("/c/$courseId/quiz/$mode/results")({
   component: ResultsPage,
 });
 
 const LETTERS = ["א", "ב", "ג", "ד"];
 
 type Payload = {
+  courseId: string;
   mode: string;
   title: string;
   feedback: "immediate" | "final";
@@ -20,7 +21,7 @@ type Payload = {
 };
 
 function ResultsPage() {
-  const { mode } = Route.useParams();
+  const { courseId, mode } = Route.useParams();
   const [data, setData] = useState<Payload | null>(null);
   const [filter, setFilter] = useState<"all" | "wrong">("all");
   const [marks, setMarks] = useState<Record<string, boolean>>({});
@@ -31,17 +32,19 @@ function ResultsPage() {
       const d: Payload = JSON.parse(raw);
       setData(d);
       const m: Record<string, boolean> = {};
-      d.questions.forEach((q) => (m[q.key] = isMarked(q.key)));
+      d.questions.forEach((q) => (m[q.key] = isMarked(courseId, q.key)));
       setMarks(m);
     }
-  }, []);
+  }, [courseId]);
 
   if (!data) {
     return (
       <div className="min-h-screen flex items-center justify-center px-4" dir="rtl">
         <div className="text-center">
           <p className="text-slate-700 dark:text-slate-200 mb-4">אין תוצאות להצגה.</p>
-          <Link to="/" className="text-blue-600 underline">חזרה לדף הבית</Link>
+          <Link to="/c/$courseId" params={{ courseId }} className="text-blue-600 underline">
+            חזרה לדף הקורס
+          </Link>
         </div>
       </div>
     );
@@ -61,7 +64,7 @@ function ResultsPage() {
 
   return (
     <div className="min-h-screen pb-12" dir="rtl">
-      <TopBar title="תוצאות" back />
+      <TopBar title="תוצאות" backTo={{ to: "/c/$courseId", params: { courseId } }} />
       <div className="mx-auto max-w-3xl px-3 py-4">
         <div
           className={`rounded-2xl p-6 sm:p-8 text-center shadow-md text-white ${
@@ -102,8 +105,8 @@ function ResultsPage() {
           </button>
           {wrongRows.length > 0 && (
             <Link
-              to="/quiz/$mode"
-              params={{ mode: "wrong" }}
+              to="/c/$courseId/quiz/$mode"
+              params={{ courseId, mode: "wrong" }}
               search={{ feedback: data.feedback }}
               className="px-3 py-2 rounded-md bg-rose-600 hover:bg-rose-700 text-white text-sm font-bold flex items-center gap-1"
             >
@@ -111,8 +114,8 @@ function ResultsPage() {
             </Link>
           )}
           <Link
-            to="/quiz/$mode"
-            params={{ mode }}
+            to="/c/$courseId/quiz/$mode"
+            params={{ courseId, mode }}
             search={{ feedback: data.feedback }}
             className="mr-auto px-3 py-2 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium"
           >
@@ -144,7 +147,7 @@ function ResultsPage() {
                   </span>
                   <button
                     onClick={() => {
-                      const now = toggleMarked(q.key);
+                      const now = toggleMarked(courseId, q.key);
                       setMarks((m) => ({ ...m, [q.key]: now }));
                     }}
                     className={marks[q.key] ? "text-amber-500" : "text-slate-300 dark:text-slate-500"}
@@ -161,7 +164,8 @@ function ResultsPage() {
                 {q.options.map((opt, j) => {
                   let cls = "p-2 rounded flex items-start gap-2 ";
                   if (opt.isCorrect)
-                    cls += "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-200";
+                    cls +=
+                      "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-200";
                   else if (sel === j)
                     cls += "bg-rose-50 dark:bg-rose-950/40 text-rose-900 dark:text-rose-200";
                   else cls += "text-slate-600 dark:text-slate-400";

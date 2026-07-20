@@ -22,38 +22,34 @@ const searchSchema = z.object({
   resume: z.coerce.number().optional(),
 });
 
-export const Route = createFileRoute("/quiz/$mode")({
+export const Route = createFileRoute("/c/$courseId/quiz/$mode")({
   validateSearch: searchSchema,
   component: QuizPage,
 });
 
 const LETTERS = ["א", "ב", "ג", "ד"];
 
-function buildForMode(mode: string) {
-  if (mode === "starred") return buildFromKeys(getMarked(), "השאלות המסומנות שלי");
-  if (mode === "wrong") return buildFromKeys(getWrong(), "תרגול טעויות");
-  return buildQuiz(mode);
+function buildForMode(courseId: string, mode: string) {
+  if (mode === "starred")
+    return buildFromKeys(courseId, getMarked(courseId), "השאלות המסומנות שלי");
+  if (mode === "wrong")
+    return buildFromKeys(courseId, getWrong(courseId), "תרגול טעויות");
+  return buildQuiz(courseId, mode);
 }
 
 function QuizPage() {
-  const { mode } = Route.useParams();
+  const { courseId, mode } = Route.useParams();
   const { feedback, resume } = Route.useSearch();
   const navigate = useNavigate();
 
-  // Init state — resume if requested & available
   const initial = useMemo(() => {
     if (resume) {
-      const p = loadProgress(mode);
+      const p = loadProgress(courseId, mode);
       if (p) {
-        return {
-          title: p.title,
-          questions: p.questions,
-          answers: p.answers,
-          idx: p.idx,
-        };
+        return { title: p.title, questions: p.questions, answers: p.answers, idx: p.idx };
       }
     }
-    const q = buildForMode(mode);
+    const q = buildForMode(courseId, mode);
     if (!q) return null;
     return {
       title: q.title,
@@ -61,7 +57,7 @@ function QuizPage() {
       answers: new Array(q.questions.length).fill(null) as (number | null)[],
       idx: 0,
     };
-  }, [mode, resume]);
+  }, [courseId, mode, resume]);
 
   const [questions] = useState<QuizQuestion[] | null>(initial?.questions ?? null);
   const [title] = useState<string>(initial?.title ?? "");
@@ -71,10 +67,9 @@ function QuizPage() {
   const [starred, setStarred] = useState(false);
   const [mapOpen, setMapOpen] = useState(false);
 
-  // Save progress on every change
   useEffect(() => {
     if (!questions) return;
-    saveProgress(mode, {
+    saveProgress(courseId, mode, {
       title,
       feedback,
       questions,
@@ -82,15 +77,13 @@ function QuizPage() {
       idx,
       savedAt: Date.now(),
     });
-  }, [mode, title, feedback, questions, answers, idx]);
+  }, [courseId, mode, title, feedback, questions, answers, idx]);
 
-  // Sync starred state when question changes
   useEffect(() => {
-    if (questions) setStarred(isMarked(questions[idx].key));
+    if (questions) setStarred(isMarked(courseId, questions[idx].key));
     setRevealed(false);
-  }, [idx, questions]);
+  }, [idx, questions, courseId]);
 
-  // Keyboard shortcuts
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
       if (!questions) return;
@@ -102,7 +95,7 @@ function QuizPage() {
     };
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
-  }); // deps intentionally omitted — always fresh
+  });
 
   if (!questions) {
     return (
@@ -115,8 +108,12 @@ function QuizPage() {
                 ? "אין שאלות שגויות שמורות. יופי!"
                 : "מבחן לא נמצא."}
           </p>
-          <Link to="/" className="text-blue-600 underline">
-            חזרה לדף הבית
+          <Link
+            to="/c/$courseId"
+            params={{ courseId }}
+            className="text-blue-600 underline"
+          >
+            חזרה לדף הקורס
           </Link>
         </div>
       </div>
@@ -145,7 +142,7 @@ function QuizPage() {
   }
 
   function toggleStar() {
-    const now = toggleMarked(q.key);
+    const now = toggleMarked(courseId, q.key);
     setStarred(now);
   }
 
@@ -163,9 +160,9 @@ function QuizPage() {
         wrongKeys.push(qq.key);
       }
     });
-    addWrong(wrongKeys);
-    removeWrong(correctKeys);
-    addHistory({
+    addWrong(courseId, wrongKeys);
+    removeWrong(courseId, correctKeys);
+    addHistory(courseId, {
       date: Date.now(),
       mode,
       title,
@@ -174,20 +171,19 @@ function QuizPage() {
       pct: Math.round((correct / total) * 100),
     });
 
-    const payload = { mode, title, feedback, questions, answers };
+    const payload = { courseId, mode, title, feedback, questions, answers };
     sessionStorage.setItem("quiz-results", JSON.stringify(payload));
-    clearProgress(mode);
-    navigate({ to: "/quiz/$mode/results", params: { mode } });
+    clearProgress(courseId, mode);
+    navigate({ to: "/c/$courseId/quiz/$mode/results", params: { courseId, mode } });
   }
 
   const answered = answers.filter((a) => a !== null).length;
 
   return (
     <div className="min-h-screen pb-28" dir="rtl">
-      <TopBar title={title} back />
+      <TopBar title={title} backTo={{ to: "/c/$courseId", params: { courseId } }} />
 
       <div className="mx-auto max-w-3xl px-3 pt-3">
-        {/* Progress */}
         <div className="bg-white dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700 p-2 mb-3">
           <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-300 px-1 py-1 gap-2">
             <span className="truncate">
@@ -208,7 +204,6 @@ function QuizPage() {
           </div>
         </div>
 
-        {/* Question card */}
         <div className="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 p-4 sm:p-6">
           <div className="flex items-start justify-between gap-2 mb-2">
             <div className="text-xs text-slate-500 dark:text-slate-400">
@@ -245,12 +240,7 @@ function QuizPage() {
                   "border-slate-200 dark:border-slate-600 hover:border-blue-300 dark:hover:border-blue-500 active:bg-slate-50 dark:active:bg-slate-700";
               }
               return (
-                <button
-                  key={i}
-                  onClick={() => pick(i)}
-                  disabled={showResult}
-                  className={cls}
-                >
+                <button key={i} onClick={() => pick(i)} disabled={showResult} className={cls}>
                   <span className="font-bold text-slate-700 dark:text-slate-200 min-w-[1.5rem]">
                     {LETTERS[i]}.
                   </span>
@@ -284,7 +274,6 @@ function QuizPage() {
         </div>
       </div>
 
-      {/* Sticky bottom nav */}
       <div className="fixed bottom-0 inset-x-0 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-t border-slate-200 dark:border-slate-700 z-20">
         <div className="mx-auto max-w-3xl px-3 py-3 flex items-center gap-2">
           <button
@@ -310,7 +299,6 @@ function QuizPage() {
         </div>
       </div>
 
-      {/* Question map modal */}
       {mapOpen && (
         <div
           className="fixed inset-0 z-40 bg-black/50 flex items-end sm:items-center justify-center p-3"
@@ -339,9 +327,10 @@ function QuizPage() {
                   if (i === idx) cls += "ring-2 ring-blue-600 ";
                   if (isCorrectRes) cls += "bg-emerald-500 text-white border-emerald-500";
                   else if (isWrongRes) cls += "bg-rose-500 text-white border-rose-500";
-                  else if (answeredHere)
-                    cls += "bg-blue-500 text-white border-blue-500";
-                  else cls += "bg-white dark:bg-slate-700 text-slate-600 dark:text-slate-200 border-slate-200 dark:border-slate-600";
+                  else if (answeredHere) cls += "bg-blue-500 text-white border-blue-500";
+                  else
+                    cls +=
+                      "bg-white dark:bg-slate-700 text-slate-600 dark:text-slate-200 border-slate-200 dark:border-slate-600";
                   return (
                     <button
                       key={qq.key}

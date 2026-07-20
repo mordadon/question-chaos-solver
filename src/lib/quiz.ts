@@ -1,4 +1,4 @@
-import questionsData from "@/data/questions.json";
+import { getCourse } from "@/data/courses";
 
 export type RawQuestion = {
   num: number;
@@ -18,22 +18,25 @@ export type QuizQuestion = {
   examLabel: string;
   num: number;
   text: string;
-  // shuffled display
   options: { text: string; isCorrect: boolean }[];
 };
 
-const data = questionsData as { exams: Exam[]; total: number };
-
-export function getExams(): Exam[] {
-  return data.exams;
+function data(courseId: string) {
+  const c = getCourse(courseId);
+  if (!c) throw new Error(`Unknown course: ${courseId}`);
+  return c.data;
 }
 
-export function getTotal(): number {
-  return data.total;
+export function getExams(courseId: string): Exam[] {
+  return data(courseId).exams;
 }
 
-export function findExam(id: string): Exam | undefined {
-  return data.exams.find((e) => e.id === id);
+export function getTotal(courseId: string): number {
+  return data(courseId).total;
+}
+
+export function findExam(courseId: string, id: string): Exam | undefined {
+  return data(courseId).exams.find((e) => e.id === id);
 }
 
 function shuffle<T>(arr: T[]): T[] {
@@ -59,20 +62,27 @@ function toQuiz(examId: string, examLabel: string, q: RawQuestion): QuizQuestion
   };
 }
 
-// Flat lookup by key
-let byKeyCache: Map<string, { examId: string; examLabel: string; q: RawQuestion }> | null = null;
-function byKey() {
-  if (byKeyCache) return byKeyCache;
+const byKeyCache = new Map<
+  string,
+  Map<string, { examId: string; examLabel: string; q: RawQuestion }>
+>();
+function byKey(courseId: string) {
+  const cached = byKeyCache.get(courseId);
+  if (cached) return cached;
   const m = new Map<string, { examId: string; examLabel: string; q: RawQuestion }>();
-  for (const e of data.exams) {
+  for (const e of data(courseId).exams) {
     for (const q of e.questions) m.set(`${e.id}-${q.num}`, { examId: e.id, examLabel: e.label, q });
   }
-  byKeyCache = m;
+  byKeyCache.set(courseId, m);
   return m;
 }
 
-export function buildFromKeys(keys: string[], title: string): { title: string; questions: QuizQuestion[] } | null {
-  const m = byKey();
+export function buildFromKeys(
+  courseId: string,
+  keys: string[],
+  title: string,
+): { title: string; questions: QuizQuestion[] } | null {
+  const m = byKey(courseId);
   const qs: QuizQuestion[] = [];
   for (const k of keys) {
     const e = m.get(k);
@@ -82,25 +92,20 @@ export function buildFromKeys(keys: string[], title: string): { title: string; q
   return { title, questions: shuffle(qs) };
 }
 
-export function buildQuiz(mode: string): {
-  title: string;
-  questions: QuizQuestion[];
-} | null {
+export function buildQuiz(
+  courseId: string,
+  mode: string,
+): { title: string; questions: QuizQuestion[] } | null {
+  const d = data(courseId);
   if (mode === "all") {
     const all: QuizQuestion[] = [];
-    for (const e of data.exams) {
+    for (const e of d.exams) {
       for (const q of e.questions) all.push(toQuiz(e.id, e.label, q));
     }
-    return {
-      title: `כל השאלות — מעורבב (${all.length})`,
-      questions: shuffle(all),
-    };
+    return { title: `כל השאלות — מעורבב (${all.length})`, questions: shuffle(all) };
   }
-  const exam = findExam(mode);
+  const exam = findExam(courseId, mode);
   if (!exam) return null;
   const qs = shuffle(exam.questions.map((q) => toQuiz(exam.id, exam.label, q)));
-  return {
-    title: exam.label,
-    questions: qs,
-  };
+  return { title: exam.label, questions: qs };
 }
