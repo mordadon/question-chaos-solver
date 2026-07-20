@@ -127,11 +127,13 @@ function ResultsPage() {
 
         {/* Detailed summary */}
         <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-2">
-          <SummaryBox label="סה"כ" value={String(total)} tone="neutral" />
+          <SummaryBox label="סך הכול" value={String(total)} tone="neutral" />
           <SummaryBox label="נכונות" value={String(correct)} tone="success" />
           <SummaryBox label="טעויות" value={String(wrong)} tone="danger" />
           <SummaryBox label="ללא תשובה" value={String(unanswered)} tone="neutral" />
         </div>
+
+
 
 
 
