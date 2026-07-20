@@ -130,6 +130,9 @@ function UploadPage() {
                   העלה קובץ אחר
                 </button>
               </div>
+            </div>
+
+
 
             {rows.length === 0 && (
               <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-300 rounded-xl p-4 text-amber-800 dark:text-amber-200 text-sm">
