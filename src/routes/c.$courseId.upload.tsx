@@ -51,8 +51,9 @@ function UploadPage() {
         import("@/lib/pdf-parse"),
         import("@/lib/matcher"),
       ]);
-      const { questions, usedOcr } = await parseExamPdf(f, (m) => setStatus(m));
+      const { questions, usedOcr, rawSample } = await parseExamPdf(f, (m) => setStatus(m));
       setUsedOcr(usedOcr);
+      setRawSample(rawSample || "");
       setStatus(`מחפש התאמות במאגר (${questions.length} שאלות)...`);
       const rs: Row[] = questions.map((q) => ({
         q,
