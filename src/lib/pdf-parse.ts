@@ -81,11 +81,14 @@ async function ocrPages(
 
 // Split raw text into ParsedQuestion[] using number + answer prefixes
 export function splitQuestions(raw: string): ParsedQuestion[] {
-  // Normalize letters used to prefix answers
-  const ansPrefix = /^\s*([אבגד])[.\)]\s+/;
+  // Very tolerant answer prefix: optional paren/dot around Hebrew letter,
+  // optional trailing dot/paren/colon/dash, then space or end.
+  const ansPrefix = /^\s*[\(\[]?\s*([אבגד])\s*[.\):\-\]]?\s+(.*)$/;
+  const ansPrefixLoose = /^\s*[.\)\-:]?\s*([אבגד])\s*[.\)\-:]?\s*(.*)$/;
+
   const lines = raw
     .split("\n")
-    .map((l) => l.replace(/\u200f|\u200e/g, "").trim())
+    .map((l) => l.replace(/[\u200f\u200e\u202a-\u202e]/g, "").trim())
     .filter(Boolean);
 
   type Block = { num: number; textLines: string[]; answers: string[] };
@@ -93,25 +96,30 @@ export function splitQuestions(raw: string): ParsedQuestion[] {
   let cur: Block | null = null;
   let curAnsIdx = -1;
 
-  const startQ = /^(\d{1,3})[.\)]\s*(.*)$/;
+  const startQ = /^\s*(\d{1,3})\s*[.\)\-:]\s*(.*)$/;
+  const ORDER = ["א", "ב", "ג", "ד"];
 
   for (const line of lines) {
-    const m = line.match(startQ);
-    if (m && (!cur || cur.answers.length === 4 || cur.answers.length > 0)) {
-      // start a new question
+    const qm = line.match(startQ);
+    if (qm && (!cur || cur.answers.length >= 2)) {
       if (cur) blocks.push(cur);
-      cur = { num: parseInt(m[1], 10), textLines: [], answers: [] };
+      cur = { num: parseInt(qm[1], 10), textLines: [], answers: [] };
       curAnsIdx = -1;
-      if (m[2]) cur.textLines.push(m[2]);
+      if (qm[2]) cur.textLines.push(qm[2]);
       continue;
     }
     if (!cur) continue;
-    const am = line.match(ansPrefix);
+
+    let am = line.match(ansPrefix);
+    if (!am) {
+      const expected = ORDER[cur.answers.length];
+      const rm = line.match(ansPrefixLoose);
+      if (rm && rm[1] === expected) am = rm;
+    }
     if (am) {
       curAnsIdx = cur.answers.length;
-      cur.answers.push(line.replace(ansPrefix, "").trim());
+      cur.answers.push((am[2] || "").trim());
     } else if (curAnsIdx >= 0 && cur.answers.length > 0) {
-      // continuation of current answer
       cur.answers[curAnsIdx] += " " + line;
     } else {
       cur.textLines.push(line);
@@ -120,12 +128,16 @@ export function splitQuestions(raw: string): ParsedQuestion[] {
   if (cur) blocks.push(cur);
 
   return blocks
-    .filter((b) => b.answers.length === 4 && b.textLines.length > 0)
-    .map((b) => ({
-      num: b.num,
-      text: b.textLines.join(" ").replace(/\s+/g, " ").trim(),
-      answers: b.answers.map((a) => a.replace(/\s+/g, " ").trim()),
-    }));
+    .filter((b) => b.answers.length >= 2 && b.textLines.length > 0)
+    .map((b) => {
+      const answers = b.answers.slice(0, 4);
+      while (answers.length < 4) answers.push("");
+      return {
+        num: b.num,
+        text: b.textLines.join(" ").replace(/\s+/g, " ").trim(),
+        answers: answers.map((a) => a.replace(/\s+/g, " ").trim()),
+      };
+    });
 }
 
 export async function parseExamPdf(
