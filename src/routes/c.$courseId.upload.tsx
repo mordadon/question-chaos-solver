@@ -3,12 +3,24 @@ import { useState } from "react";
 import { Upload, CheckCircle2, HelpCircle, ArrowRight } from "lucide-react";
 import { getCourse } from "@/data/courses";
 import { TopBar } from "@/components/TopBar";
-import { parseExamPdf, type ParsedQuestion } from "@/lib/pdf-parse";
-import { matchQuestion, type MatchResult } from "@/lib/matcher";
 
 export const Route = createFileRoute("/c/$courseId/upload")({
   component: UploadPage,
 });
+
+type ParsedQuestion = {
+  num: number;
+  text: string;
+  answers: string[];
+};
+
+type MatchResult = {
+  found: boolean;
+  correctIndex?: number;
+  correctText?: string;
+  score?: number;
+  bankExamLabel?: string;
+};
 
 type Row = { q: ParsedQuestion; m: MatchResult };
 
@@ -34,6 +46,10 @@ function UploadPage() {
     setRows(null);
     setStatus("מפרסר את הקובץ...");
     try {
+      const [{ parseExamPdf }, { matchQuestion }] = await Promise.all([
+        import("@/lib/pdf-parse"),
+        import("@/lib/matcher"),
+      ]);
       const { questions, usedOcr } = await parseExamPdf(f, (m) => setStatus(m));
       setUsedOcr(usedOcr);
       setStatus(`מחפש התאמות במאגר (${questions.length} שאלות)...`);
