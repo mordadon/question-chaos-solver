@@ -4,6 +4,7 @@ import {
   applyTheme,
   getFontScale,
   getTheme,
+  migrateLegacyStorage,
   setFontScale as writeScale,
   setTheme as writeTheme,
   type Theme,
@@ -15,6 +16,7 @@ export function useAppSettings() {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
+    migrateLegacyStorage();
     const t = getTheme();
     const s = getFontScale();
     setThemeState(t);
