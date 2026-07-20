@@ -5,7 +5,7 @@ import type { QuizQuestion } from "@/lib/quiz";
 import { isMarked, toggleMarked } from "@/lib/storage";
 import { TopBar } from "@/components/TopBar";
 
-export const Route = createFileRoute("/c/$courseId/quiz/$mode/results")({
+export const Route = createFileRoute("/c/$courseId/results/$mode")({
   component: ResultsPage,
 });
 
