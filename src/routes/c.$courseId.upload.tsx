@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { Upload, CheckCircle2, HelpCircle, ArrowRight } from "lucide-react";
+import { Upload, CheckCircle2, HelpCircle, ArrowRight, Download } from "lucide-react";
 import { getCourse } from "@/data/courses";
 import { TopBar } from "@/components/TopBar";
 
@@ -115,13 +115,24 @@ function UploadPage() {
                 נמצאו <b>{foundCount}</b> מתוך <b>{rows.length}</b> שאלות במאגר
                 {usedOcr && <span className="text-xs text-slate-500 mr-2">· שימוש ב-OCR</span>}
               </div>
-              <button
-                onClick={() => setRows(null)}
-                className="text-sm bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 rounded-lg px-3 py-2"
-              >
-                העלה קובץ אחר
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => exportRowsToCsv(rows, course.label)}
+                  disabled={rows.length === 0}
+                  className="inline-flex items-center gap-1.5 text-sm bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-semibold rounded-lg px-3 py-2"
+                >
+                  <Download className="h-4 w-4" /> ייצוא לאקסל / Google Sheets
+                </button>
+                <button
+                  onClick={() => setRows(null)}
+                  className="text-sm bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 rounded-lg px-3 py-2"
+                >
+                  העלה קובץ אחר
+                </button>
+              </div>
             </div>
+
+
 
             {rows.length === 0 && (
               <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-300 rounded-xl p-4 text-amber-800 dark:text-amber-200 text-sm">
@@ -189,3 +200,60 @@ function QuestionCard({ row }: { row: Row }) {
     </div>
   );
 }
+
+function csvEscape(v: string): string {
+  const s = (v ?? "").replace(/\r?\n/g, " ").trim();
+  return `"${s.replace(/"/g, '""')}"`;
+}
+
+function exportRowsToCsv(rows: Row[], courseLabel: string) {
+  const letters = ["א", "ב", "ג", "ד"];
+  const headers = [
+    "מספר",
+    "שאלה",
+    "תשובה א",
+    "תשובה ב",
+    "תשובה ג",
+    "תשובה ד",
+    "תשובה נכונה (אות)",
+    "תשובה נכונה (טקסט)",
+    "סטטוס",
+    "מקור במאגר",
+  ];
+  const lines = [headers.map(csvEscape).join(",")];
+  for (const { q, m } of rows) {
+    const letter = m.found && m.correctIndex != null ? letters[m.correctIndex] : "";
+    const correctText =
+      m.found && m.correctIndex != null ? q.answers[m.correctIndex] ?? "" : "";
+    lines.push(
+      [
+        String(q.num),
+        q.text,
+        q.answers[0] ?? "",
+        q.answers[1] ?? "",
+        q.answers[2] ?? "",
+        q.answers[3] ?? "",
+        letter,
+        correctText,
+        m.found ? "נמצא במאגר" : "לא נמצא",
+        m.bankExamLabel ?? "",
+      ]
+        .map(csvEscape)
+        .join(","),
+    );
+  }
+  // UTF-8 BOM so Excel / Google Sheets detect Hebrew correctly
+  const blob = new Blob(["\uFEFF" + lines.join("\r\n")], {
+    type: "text/csv;charset=utf-8;",
+  });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  const stamp = new Date().toISOString().slice(0, 10);
+  a.href = url;
+  a.download = `מבחן-${courseLabel}-${stamp}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
