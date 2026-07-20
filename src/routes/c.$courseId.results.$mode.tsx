@@ -86,6 +86,8 @@ function ResultsPage() {
 
   const total = data.questions.length;
   const correct = rows.filter((r) => r.isCorrect).length;
+  const wrong = total - correct;
+  const unanswered = rows.filter((r) => r.sel === null).length;
   const pct = Math.round((correct / total) * 100);
   const wrongRows = rows.filter((r) => !r.isCorrect);
   const shown = filter === "wrong" ? wrongRows : rows;
@@ -93,6 +95,12 @@ function ResultsPage() {
   function toggleStar(key: string) {
     const now = toggleMarked(courseId, key);
     setMarks((m) => ({ ...m, [key]: now }));
+  }
+
+  function jumpTo(i: number) {
+    setIdx(i);
+    setView("single");
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   const cur = rows[idx];
@@ -116,6 +124,16 @@ function ResultsPage() {
             {correct} מתוך {total} תשובות נכונות
           </div>
         </div>
+
+        {/* Detailed summary */}
+        <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <SummaryBox label="סה"כ" value={String(total)} tone="neutral" />
+          <SummaryBox label="נכונות" value={String(correct)} tone="success" />
+          <SummaryBox label="טעויות" value={String(wrong)} tone="danger" />
+          <SummaryBox label="ללא תשובה" value={String(unanswered)} tone="neutral" />
+        </div>
+
+
 
         <div className="mt-5 flex flex-wrap gap-2">
           <button
