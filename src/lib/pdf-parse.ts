@@ -174,10 +174,14 @@ export function splitQuestions(raw: string): ParsedQuestion[] {
 
     let am = line.match(ansPrefix);
     const expected = ORDER[cur.answers.length];
-    if (am && am[1] === expected) {
+    const answerText = (am?.[2] || "").trim();
+    const looksLikeInitialsQuestion =
+      cur.answers.length === 0 && cur.textLines.length === 0 && /^[א-ת][.,)]/.test(answerText);
+
+    if (am && am[1] === expected && !looksLikeInitialsQuestion) {
       curAnsIdx = cur.answers.length;
-      cur.answers.push((am[2] || "").trim());
-    } else if (curAnsIdx >= 0 && cur.answers.length > 0) {
+      cur.answers.push(answerText);
+    } else if (curAnsIdx >= 0 && cur.answers.length > 0 && cur.answers.length < 4) {
       cur.answers[curAnsIdx] += " " + line;
     } else {
       cur.textLines.push(line);
