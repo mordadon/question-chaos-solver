@@ -20,10 +20,9 @@ export function TopBar({
     <div className="sticky top-0 z-30 backdrop-blur bg-white/70 dark:bg-slate-900/70 border-b border-slate-200/70 dark:border-slate-700/70">
       <div className="mx-auto max-w-4xl px-3 h-12 flex items-center gap-1 sm:gap-2">
         {backTo ? (
-          // @ts-expect-error dynamic route
           <Link
-            to={backTo.to}
-            params={backTo.params}
+            to={backTo.to as "/"}
+            params={backTo.params as never}
             className="p-2 -mr-2 rounded-md text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
             aria-label="חזרה"
           >
