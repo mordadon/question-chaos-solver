@@ -25,7 +25,7 @@ function cleanPdfText(value: string): string {
 }
 
 function stripExamFooter(value: string): string {
-  const footerStart = value.search(/\s+(?:מספר\s+עמוד|מספר\s+גרסה|תאריך\s+בחינה|שם\s+הקורס)/);
+  const footerStart = value.search(/(?:^|\s)(?:מספר\s+עמוד|מספר\s+גרסה|תאריך\s+בחינה|שם\s+הקורס)/);
   const withoutFooter = footerStart >= 0 ? value.slice(0, footerStart) : value;
   return withoutFooter.trim();
 }
@@ -194,9 +194,9 @@ export function splitQuestions(raw: string): ParsedQuestion[] {
       curAnsIdx = cur.answers.length;
       cur.answers.push(answerText);
     } else if (curAnsIdx >= 0 && cur.answers.length > 0) {
-      cur.answers[curAnsIdx] += " " + line;
+      cur.answers[curAnsIdx] += " " + stripExamFooter(line);
     } else {
-      cur.textLines.push(line);
+      cur.textLines.push(stripExamFooter(line));
     }
   }
   if (cur) blocks.push(cur);
