@@ -115,13 +115,21 @@ function UploadPage() {
                 נמצאו <b>{foundCount}</b> מתוך <b>{rows.length}</b> שאלות במאגר
                 {usedOcr && <span className="text-xs text-slate-500 mr-2">· שימוש ב-OCR</span>}
               </div>
-              <button
-                onClick={() => setRows(null)}
-                className="text-sm bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 rounded-lg px-3 py-2"
-              >
-                העלה קובץ אחר
-              </button>
-            </div>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => exportRowsToCsv(rows, course.label)}
+                  disabled={rows.length === 0}
+                  className="inline-flex items-center gap-1.5 text-sm bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-semibold rounded-lg px-3 py-2"
+                >
+                  <Download className="h-4 w-4" /> ייצוא לאקסל / Google Sheets
+                </button>
+                <button
+                  onClick={() => setRows(null)}
+                  className="text-sm bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 rounded-lg px-3 py-2"
+                >
+                  העלה קובץ אחר
+                </button>
+              </div>
 
             {rows.length === 0 && (
               <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-300 rounded-xl p-4 text-amber-800 dark:text-amber-200 text-sm">
