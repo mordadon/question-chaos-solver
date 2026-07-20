@@ -7,11 +7,9 @@ export type ParsedQuestion = {
 
 async function loadPdfjs() {
   const pdfjs: any = await import("pdfjs-dist/build/pdf.mjs");
-  // Set worker via CDN — avoids bundler worker config
-  const workerUrl = (
-    await import("pdfjs-dist/build/pdf.worker.mjs?url")
-  ).default;
-  pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
+  // Use CDN worker matching the installed version — avoids Vite worker bundling issues
+  const version = pdfjs.version || "6.1.200";
+  pdfjs.GlobalWorkerOptions.workerSrc = `https://cdn.jsdelivr.net/npm/pdfjs-dist@${version}/build/pdf.worker.mjs`;
   return pdfjs;
 }
 
