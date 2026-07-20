@@ -86,6 +86,8 @@ function ResultsPage() {
 
   const total = data.questions.length;
   const correct = rows.filter((r) => r.isCorrect).length;
+  const wrong = total - correct;
+  const unanswered = rows.filter((r) => r.sel === null).length;
   const pct = Math.round((correct / total) * 100);
   const wrongRows = rows.filter((r) => !r.isCorrect);
   const shown = filter === "wrong" ? wrongRows : rows;
@@ -93,6 +95,12 @@ function ResultsPage() {
   function toggleStar(key: string) {
     const now = toggleMarked(courseId, key);
     setMarks((m) => ({ ...m, [key]: now }));
+  }
+
+  function jumpTo(i: number) {
+    setIdx(i);
+    setView("single");
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   const cur = rows[idx];
@@ -116,6 +124,18 @@ function ResultsPage() {
             {correct} מתוך {total} תשובות נכונות
           </div>
         </div>
+
+        {/* Detailed summary */}
+        <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <SummaryBox label="סך הכול" value={String(total)} tone="neutral" />
+          <SummaryBox label="נכונות" value={String(correct)} tone="success" />
+          <SummaryBox label="טעויות" value={String(wrong)} tone="danger" />
+          <SummaryBox label="ללא תשובה" value={String(unanswered)} tone="neutral" />
+        </div>
+
+
+
+
 
         <div className="mt-5 flex flex-wrap gap-2">
           <button
@@ -256,6 +276,28 @@ function ResultsPage() {
   );
 }
 
+function SummaryBox({
+  label,
+  value,
+  tone,
+}: {
+  label: string;
+  value: string;
+  tone: "success" | "danger" | "neutral";
+}) {
+  const toneClasses = {
+    success: "bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800",
+    danger: "bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800",
+    neutral: "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700",
+  };
+  return (
+    <div className={`rounded-xl border p-3 text-center ${toneClasses[tone]}`}>
+      <div className="text-2xl font-bold">{value}</div>
+      <div className="text-xs opacity-80">{label}</div>
+    </div>
+  );
+}
+
 function QuestionCard({
   q,
   sel,
@@ -263,6 +305,7 @@ function QuestionCard({
   index,
   starred,
   onToggleStar,
+  onClick,
 }: {
   q: QuizQuestion;
   sel: number | null;
@@ -270,7 +313,9 @@ function QuestionCard({
   index: number;
   starred: boolean;
   onToggleStar: () => void;
+  onClick?: () => void;
 }) {
+
   return (
     <div
       className={`bg-white dark:bg-slate-800 rounded-lg border-2 p-3 sm:p-4 ${
