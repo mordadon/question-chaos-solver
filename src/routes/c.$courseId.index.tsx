@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Search, Star, XCircle, PlayCircle, History, Trash2, Upload, ClipboardCheck } from "lucide-react";
+import { Search, Star, XCircle, PlayCircle, History, Trash2, Upload } from "lucide-react";
 import { getCourse } from "@/data/courses";
 import { getExams, getTotal } from "@/lib/quiz";
 import {
