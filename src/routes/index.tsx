@@ -36,16 +36,18 @@ function CoursePicker() {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {courses.map((c) => {
             const examCount = c.data.exams.length;
+            const grad = c.accent ?? "from-blue-500 to-indigo-600";
             return (
               <Link
                 key={c.id}
                 to="/c/$courseId"
                 params={{ courseId: c.id }}
-                className="group bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-xl p-5 shadow-sm transition active:scale-[0.99]"
+                className="group relative overflow-hidden bg-white/90 dark:bg-slate-800/90 backdrop-blur hover:bg-white dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl p-5 shadow-sm hover:shadow-lg transition active:scale-[0.99]"
               >
+                <div className={`absolute inset-x-0 top-0 h-1 bg-gradient-to-l ${grad}`} />
                 <div className="flex items-start gap-3">
-                  <div className="shrink-0 h-11 w-11 rounded-lg bg-gradient-to-br from-blue-500 to-indigo-600 grid place-items-center text-white">
-                    <BookOpen className="h-5 w-5" />
+                  <div className={`shrink-0 h-12 w-12 rounded-xl bg-gradient-to-br ${grad} grid place-items-center text-white shadow-md`}>
+                    <BookOpen className="h-6 w-6" />
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="font-bold text-slate-900 dark:text-slate-100 text-lg leading-tight">
@@ -56,8 +58,9 @@ function CoursePicker() {
                         {c.description}
                       </div>
                     )}
-                    <div className="text-xs text-slate-600 dark:text-slate-300 mt-2">
-                      {c.data.total} שאלות · {examCount} מבחנים
+                    <div className="text-xs font-medium text-slate-600 dark:text-slate-300 mt-2 flex items-center gap-2">
+                      <span className="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-700">{c.data.total} שאלות</span>
+                      <span className="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-700">{examCount} מבחנים</span>
                     </div>
                   </div>
                   <ChevronLeft className="h-5 w-5 text-slate-300 dark:text-slate-500 shrink-0 mt-1 group-hover:text-slate-500 transition" />
