@@ -7,7 +7,7 @@ export const Route = createFileRoute("/")({
   component: CoursePicker,
   head: () => ({
     meta: [
-      { title: "בחירת קורס — מאגר שאלות ותרגול" },
+      { title: "לומדים עם מור  למבחנים - מאגר שאלות לתרגול" },
       {
         name: "description",
         content: "בחר קורס לתרגול: מאגר שאלות, מבחנים מלאים, סימון שאלות ומעקב טעויות.",
