@@ -102,10 +102,11 @@ export async function registerOfflineSupport() {
   }
 
   try {
-    const hadController = !!navigator.serviceWorker.controller;
+    // The first take-over on a first visit is the install itself; any other one is a new version.
+    let controlled = !!navigator.serviceWorker.controller;
     navigator.serviceWorker.addEventListener("controllerchange", () => {
-      // A newly published version took over while the page was open.
-      if (hadController) emit("update");
+      if (controlled) emit("update");
+      controlled = true;
     });
 
     const reg = await navigator.serviceWorker.register(SW_PATH, { scope: "/" });
