@@ -49,3 +49,17 @@ describe("exam simulation", () => {
     expect(simScore(40, 40)).toBe(100);
   });
 });
+
+describe("practice streak", () => {
+  const today = new Date(2026, 11, 21, 9, 0);
+  it("counts consecutive days ending today", async () => {
+    const { calcStreak } = await import("@/lib/storage");
+    expect(calcStreak(["2026-12-19", "2026-12-20", "2026-12-21"], today)).toBe(3);
+  });
+  it("still counts when today has no practice yet, and stops at a gap", async () => {
+    const { calcStreak } = await import("@/lib/storage");
+    expect(calcStreak(["2026-12-17", "2026-12-19", "2026-12-20"], today)).toBe(2);
+    expect(calcStreak(["2026-12-18"], today)).toBe(0);
+    expect(calcStreak([], today)).toBe(0);
+  });
+});

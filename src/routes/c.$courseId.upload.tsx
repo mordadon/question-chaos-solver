@@ -80,7 +80,7 @@ function UploadPage() {
   const foundCount = rows?.filter((r) => r.m.found).length ?? 0;
 
   return (
-    <div className="min-h-screen" dir="rtl">
+    <div className="app-page" data-course={courseId} dir="rtl">
       <TopBar title="העלאת מבחן חדש" showCourseSwitch />
       <div className="mx-auto max-w-4xl px-3 py-5 sm:py-8">
         <Link

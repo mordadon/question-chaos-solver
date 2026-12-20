@@ -101,12 +101,43 @@ export function getStats(courseId: string): Stats {
 }
 export function recordStats(courseId: string, results: { key: string; correct: boolean }[]) {
   if (!results.length) return;
+  markPracticeDay();
   const s = getStats(courseId);
   for (const r of results) {
     const cur = s[r.key] ?? [0, 0];
     s[r.key] = [cur[0] + (r.correct ? 1 : 0), cur[1] + 1];
   }
   writeJSON(ns(courseId, "stats"), s);
+}
+
+// ---- Practice days (global): local dates on which at least one question was answered ----
+const DAYS_KEY = "pk:days";
+export function dayKey(d: Date): string {
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, "0");
+  return `${d.getFullYear()}-${m}-${dd}`;
+}
+export function getPracticeDays(): string[] {
+  return readJSON<string[]>(DAYS_KEY, []);
+}
+export function markPracticeDay(now: Date = new Date()) {
+  const days = getPracticeDays();
+  const k = dayKey(now);
+  if (days.includes(k)) return;
+  days.push(k);
+  writeJSON(DAYS_KEY, days.slice(-400));
+}
+/** Consecutive practice days ending today, or yesterday when today has no practice yet. */
+export function calcStreak(days: string[], today: Date = new Date()): number {
+  const set = new Set(days);
+  const d = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  if (!set.has(dayKey(d))) d.setDate(d.getDate() - 1);
+  let n = 0;
+  while (set.has(dayKey(d))) {
+    n++;
+    d.setDate(d.getDate() - 1);
+  }
+  return n;
 }
 
 // ---- History (exam results) ----

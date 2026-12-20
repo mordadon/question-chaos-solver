@@ -72,7 +72,7 @@ function Browse() {
   }
 
   return (
-    <div className="min-h-screen" dir="rtl">
+    <div className="app-page" data-course={courseId} dir="rtl">
       <TopBar title="חיפוש שאלות" backTo={{ to: "/c/$courseId", params: { courseId } }} />
 
       <div className="mx-auto max-w-5xl px-3 py-4">

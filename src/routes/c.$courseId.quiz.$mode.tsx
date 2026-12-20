@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { z } from "zod";
-import { Star, Grid3x3, X, Timer, Repeat } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Grid3x3, Inbox, PartyPopper, Repeat, Star, Timer, X } from "lucide-react";
 import { buildQuiz, buildFromKeys, SIM_MINUTES, type QuizQuestion } from "@/lib/quiz";
 import {
   addHistory,
@@ -11,6 +11,7 @@ import {
   getWrong,
   isMarked,
   loadProgress,
+  markPracticeDay,
   recordStats,
   removeWrong,
   saveLastResult,
@@ -18,6 +19,8 @@ import {
   toggleMarked,
 } from "@/lib/storage";
 import { TopBar } from "@/components/TopBar";
+import { EmptyState, ScreenSkeleton } from "@/components/EmptyState";
+import { cn } from "@/lib/utils";
 
 const searchSchema = z.object({
   feedback: z.enum(["immediate", "final"]).catch("immediate"),
@@ -28,10 +31,19 @@ export const Route = createFileRoute("/c/$courseId/quiz/$mode")({
   validateSearch: searchSchema,
   // The quiz is built from random order and the saved attempt in the browser, so it renders there only.
   ssr: false,
+  pendingComponent: QuizLoading,
   component: QuizPage,
 });
 
 const LETTERS = ["א", "ב", "ג", "ד"];
+
+function QuizLoading() {
+  return (
+    <div className="app-page" dir="rtl">
+      <ScreenSkeleton />
+    </div>
+  );
+}
 
 function fmtTime(ms: number) {
   const s = Math.max(0, Math.ceil(ms / 1000));
@@ -143,24 +155,37 @@ function QuizPage() {
   });
 
   if (!questions) {
+    const backCls = "press min-h-11 rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-primary-foreground";
     return (
-      <div className="min-h-screen flex items-center justify-center px-4" dir="rtl">
-        <div className="text-center">
-          <p className="text-slate-700 dark:text-slate-200 mb-4">
-            {mode === "starred"
-              ? "אין שאלות מסומנות. סמן שאלות בכוכב כדי להוסיף אותן לרשימה."
-              : mode === "wrong"
-                ? "אין שאלות שגויות שמורות. יופי!"
-                : "מבחן לא נמצא."}
-          </p>
-          <Link
-            to="/c/$courseId"
-            params={{ courseId }}
-            className="text-blue-600 underline"
+      <div className="app-page" data-course={courseId} dir="rtl">
+        <TopBar title="תרגול" backTo={{ to: "/c/$courseId", params: { courseId } }} />
+        {mode === "starred" ? (
+          <EmptyState
+            icon={<Star className="h-7 w-7" />}
+            title="אין שאלות מסומנות"
+            text="לחץ על הכוכב בכל שאלה כדי לשמור אותה לכאן ולחזור אליה אחר כך."
           >
-            חזרה לדף הקורס
-          </Link>
-        </div>
+            <Link to="/c/$courseId" params={{ courseId }} className={backCls}>
+              חזרה לדף הקורס
+            </Link>
+          </EmptyState>
+        ) : mode === "wrong" ? (
+          <EmptyState
+            icon={<PartyPopper className="h-7 w-7" />}
+            title="אין טעויות שמורות"
+            text="כל שאלה שתטעה בה תיכנס לכאן אוטומטית, ותצא כשתענה עליה נכון."
+          >
+            <Link to="/c/$courseId" params={{ courseId }} className={backCls}>
+              חזרה לדף הקורס
+            </Link>
+          </EmptyState>
+        ) : (
+          <EmptyState icon={<Inbox className="h-7 w-7" />} title="המבחן לא נמצא" text="ייתכן שהכתובת שגויה.">
+            <Link to="/c/$courseId" params={{ courseId }} className={backCls}>
+              חזרה לדף הקורס
+            </Link>
+          </EmptyState>
+        )}
       </div>
     );
   }
@@ -175,6 +200,7 @@ function QuizPage() {
     const next = [...answers];
     next[idx] = i;
     setAnswers(next);
+    markPracticeDay();
     if (feedback === "immediate") setRevealed(true);
   }
 
@@ -242,22 +268,28 @@ function QuizPage() {
   }
 
   const answered = answers.filter((a) => a !== null).length;
+  const pickedRight = selected !== null && !!q.options[selected]?.isCorrect;
 
   return (
-    <div className="min-h-screen pb-28 overflow-x-hidden" dir="rtl">
+    <div className="app-page pb-28" data-course={courseId} dir="rtl">
       <TopBar title={title} backTo={{ to: "/c/$courseId", params: { courseId } }} />
 
       <div className="mx-auto max-w-3xl px-3 pt-3">
-        <div className="bg-white dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700 p-2 mb-3">
-          <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-300 px-1 py-1 gap-2">
-            <span className="truncate">
-              שאלה {idx + 1} / {total} · ענית על {answered}
+        {/* Progress */}
+        <div className="mb-3">
+          <div className="flex items-center justify-between gap-2 px-1 text-xs text-muted-foreground">
+            <span className="min-w-0 truncate">
+              <span className="font-extrabold text-foreground">
+                שאלה {idx + 1} / {total}
+              </span>{" "}
+              · ענית על {answered}
             </span>
             {isSim && (
               <span
-                className={`shrink-0 flex items-center gap-1 font-bold tabular-nums ${
-                  remainingMs < 5 * 60_000 ? "text-rose-600 dark:text-rose-400" : "text-slate-800 dark:text-slate-100"
-                }`}
+                className={cn(
+                  "flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-sm font-extrabold tabular-nums",
+                  remainingMs < 5 * 60_000 ? "bg-danger-soft text-danger-ink" : "bg-muted text-foreground",
+                )}
                 aria-label="זמן שנותר"
               >
                 <Timer className="h-4 w-4" /> {fmtTime(remainingMs)}
@@ -265,88 +297,106 @@ function QuizPage() {
             )}
             <button
               onClick={() => setMapOpen(true)}
-              className="shrink-0 flex items-center gap-1 text-blue-600 dark:text-blue-400 font-medium min-h-11 px-1"
+              className="flex min-h-11 shrink-0 items-center gap-1 rounded-xl px-2 font-bold text-course-ink hover:bg-course-soft"
             >
               <Grid3x3 className="h-4 w-4" /> מפה
             </button>
           </div>
-          <div className="h-1.5 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
+          <div
+            className="h-2 overflow-hidden rounded-full bg-muted"
+            role="progressbar"
+            aria-label="התקדמות במבחן"
+            aria-valuemin={1}
+            aria-valuemax={total}
+            aria-valuenow={idx + 1}
+          >
             <div
-              className="h-full bg-blue-600 transition-all"
+              className="bg-course-gradient h-full rounded-full transition-[width] duration-300"
               style={{ width: `${((idx + 1) / total) * 100}%` }}
             />
           </div>
         </div>
 
-        <div className="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 p-4 sm:p-6">
-          <div className="flex items-start justify-between gap-2 mb-2">
-            <div className="min-w-0 text-xs text-slate-500 dark:text-slate-400">
+        {/* Question card */}
+        <div key={idx} data-qkey={q.key} className="surface animate-rise p-4 sm:p-6">
+          <div className="mb-3 flex items-start justify-between gap-2">
+            <div className="min-w-0 text-xs leading-relaxed text-muted-foreground">
               <div>
                 {q.examLabel} · #{q.num}
-                {q.topic ? ` · ${q.topic}` : ""}
               </div>
-              {(q.seenIn ?? 1) >= 2 && (
-                <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-violet-100 dark:bg-violet-900/50 text-violet-700 dark:text-violet-200 px-2 py-0.5 text-[11px] font-bold">
-                  <Repeat className="h-3 w-3" /> הופיעה ב-{q.seenIn} מבחנים
-                </span>
-              )}
+              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                {q.topic && (
+                  <span className="rounded-full bg-course-soft px-2 py-0.5 text-[11px] font-bold text-course-ink">
+                    {q.topic}
+                  </span>
+                )}
+                {(q.seenIn ?? 1) >= 2 && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-warning-soft px-2 py-0.5 text-[11px] font-bold text-warning-ink">
+                    <Repeat className="h-3 w-3" /> הופיעה ב-{q.seenIn} מבחנים
+                  </span>
+                )}
+              </div>
             </div>
             <button
               onClick={toggleStar}
-              className={`shrink-0 h-11 w-11 grid place-items-center -mt-2 -ml-2 rounded-md transition ${
-                starred
-                  ? "text-amber-500"
-                  : "text-slate-300 dark:text-slate-500 hover:text-amber-400"
-              }`}
               aria-label="סמן שאלה"
+              aria-pressed={starred}
+              className={cn(
+                "press flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-extrabold",
+                starred
+                  ? "border-warning bg-warning-soft text-warning-ink"
+                  : "border-border bg-card text-muted-foreground hover:border-warning hover:text-warning-ink",
+              )}
             >
-              <Star className={`h-6 w-6 ${starred ? "fill-current" : ""}`} />
+              <Star className={cn("h-5 w-5", starred && "fill-warning text-warning")} />
+              {starred ? "מסומנת" : "סמן"}
             </button>
           </div>
-          <h2
-            dir="auto"
-            className="bidi-text text-base sm:text-lg font-semibold text-slate-900 dark:text-slate-100 mb-4 leading-relaxed"
-          >
+          <h2 dir="auto" className="bidi-text mb-5 text-lg font-bold leading-relaxed text-foreground sm:text-xl">
             {q.text}
           </h2>
 
-          <div className="space-y-2">
+          <div className="space-y-2.5">
             {q.options.map((opt, i) => {
-              let cls =
-                "w-full text-right p-3 sm:p-4 rounded-lg border-2 transition flex items-start gap-3 min-h-[3.25rem] ";
-              if (showResult) {
-                if (opt.isCorrect) cls += "border-emerald-500 bg-emerald-50 dark:bg-emerald-950/40";
-                else if (selected === i) cls += "border-rose-500 bg-rose-50 dark:bg-rose-950/40";
-                else cls += "border-slate-200 dark:border-slate-600 opacity-60";
-              } else if (selected === i) {
-                cls += "border-blue-500 bg-blue-50 dark:bg-blue-950/40";
-              } else {
-                cls +=
-                  "border-slate-200 dark:border-slate-600 hover:border-blue-300 dark:hover:border-blue-500 active:bg-slate-50 dark:active:bg-slate-700";
-              }
+              const picked = selected === i;
+              const state = !showResult ? (picked ? "picked" : "idle") : opt.isCorrect ? "correct" : picked ? "wrong" : "dim";
               return (
                 <button
                   key={i}
                   data-answer
+                  data-state={state}
                   onClick={() => pick(i)}
                   disabled={showResult}
-                  className={cls}
+                  className={cn(
+                    "flex min-h-14 w-full items-center gap-3 rounded-2xl border-2 p-3 text-right transition-colors sm:p-3.5",
+                    state === "idle" && "border-border bg-card hover:border-course active:bg-course-soft",
+                    state === "picked" && "border-course bg-course-soft",
+                    state === "correct" && "border-success bg-success-soft",
+                    state === "correct" && picked && "animate-pop",
+                    state === "wrong" && "animate-shake border-danger bg-danger-soft",
+                    state === "dim" && "border-border bg-card opacity-55",
+                  )}
                 >
-                  <span className="font-bold text-slate-700 dark:text-slate-200 min-w-[1.5rem]">
-                    {LETTERS[i]}.
-                  </span>
                   <span
-                    dir="auto"
-                    className="bidi-text text-slate-800 dark:text-slate-100 flex-1 min-w-0 text-sm sm:text-base"
+                    className={cn(
+                      "grid h-8 w-8 shrink-0 place-items-center rounded-full text-sm font-extrabold",
+                      (state === "idle" || state === "dim") && "bg-muted text-foreground",
+                      state === "picked" && "bg-course text-on-accent",
+                      state === "correct" && "bg-success text-on-accent",
+                      state === "wrong" && "bg-danger text-on-accent",
+                    )}
                   >
+                    {state === "correct" ? (
+                      <Check className="h-5 w-5" strokeWidth={3} aria-label="נכון" />
+                    ) : state === "wrong" ? (
+                      <X className="h-5 w-5" strokeWidth={3} aria-label="שגוי" />
+                    ) : (
+                      LETTERS[i]
+                    )}
+                  </span>
+                  <span dir="auto" className="bidi-text min-w-0 flex-1 text-[0.95rem] leading-relaxed text-foreground sm:text-base">
                     {opt.text}
                   </span>
-                  {showResult && opt.isCorrect && (
-                    <span className="text-emerald-600 font-bold">✓</span>
-                  )}
-                  {showResult && selected === i && !opt.isCorrect && (
-                    <span className="text-rose-600 font-bold">✗</span>
-                  )}
                 </button>
               );
             })}
@@ -354,77 +404,73 @@ function QuizPage() {
 
           {showResult && (
             <div
-              className={`mt-4 p-3 rounded-lg text-sm font-medium ${
-                q.options[selected!]?.isCorrect
-                  ? "bg-emerald-100 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-200"
-                  : "bg-rose-100 dark:bg-rose-950/50 text-rose-800 dark:text-rose-200"
-              }`}
+              role="status"
+              className={cn(
+                "mt-4 flex animate-rise items-center gap-2 rounded-2xl p-3 text-sm font-bold",
+                pickedRight ? "bg-success-soft text-success-ink" : "bg-danger-soft text-danger-ink",
+              )}
             >
-              {q.options[selected!]?.isCorrect
-                ? "תשובה נכונה!"
-                : "תשובה שגויה. התשובה הנכונה מסומנת בירוק."}
+              {pickedRight ? <Check className="h-5 w-5 shrink-0" /> : <X className="h-5 w-5 shrink-0" />}
+              {pickedRight ? "תשובה נכונה!" : "תשובה שגויה. התשובה הנכונה מסומנת בירוק."}
             </div>
           )}
         </div>
       </div>
 
-      <div className="fixed bottom-0 inset-x-0 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-t border-slate-200 dark:border-slate-700 z-20">
-        <div className="mx-auto max-w-3xl px-3 py-3 flex items-center gap-2">
+      {/* Fixed bottom bar */}
+      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-background/90 backdrop-blur-md">
+        <div className="mx-auto flex max-w-3xl items-center gap-2 px-3 py-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))]">
           <button
             onClick={goPrev}
             disabled={idx === 0}
-            className="min-h-11 px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 disabled:opacity-40 text-sm font-medium"
+            className="press flex min-h-12 items-center gap-1 rounded-2xl border border-border bg-card px-3 text-sm font-bold text-foreground disabled:opacity-40"
           >
-            → הקודמת
+            <ChevronRight className="h-4 w-4" /> הקודמת
           </button>
           <button
             onClick={() => finish()}
-            className="flex-1 min-h-11 px-3 py-2.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-sm font-medium"
+            className="press min-h-12 flex-1 rounded-2xl bg-muted px-2 text-sm font-bold text-foreground"
           >
             {isSim ? "הגש מבחן" : "סיים ובדוק"}
           </button>
           <button
             onClick={goNext}
             disabled={!isSim && selected === null && !showResult}
-            className="min-h-11 px-4 py-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold disabled:opacity-40"
+            className="press bg-course-gradient flex min-h-12 items-center gap-1 rounded-2xl px-4 text-sm font-extrabold text-on-accent shadow-soft disabled:opacity-40"
           >
-            {idx + 1 === total ? "סיום" : "הבאה ←"}
+            {idx + 1 === total ? "סיום" : "הבאה"} <ChevronLeft className="h-4 w-4" />
           </button>
         </div>
       </div>
 
       {mapOpen && (
         <div
-          className="fixed inset-0 z-40 bg-black/50 flex items-end sm:items-center justify-center p-3"
+          className="fixed inset-0 z-40 flex items-end justify-center bg-ink/60 p-3 sm:items-center"
           onClick={() => setMapOpen(false)}
         >
           <div
-            className="bg-white dark:bg-slate-800 rounded-2xl max-w-md w-full max-h-[80vh] overflow-hidden flex flex-col"
+            role="dialog"
+            aria-label="מפת שאלות"
+            className="surface flex max-h-[80vh] w-full max-w-md animate-rise flex-col overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between p-4 border-b border-slate-200 dark:border-slate-700">
-              <div className="font-bold text-slate-900 dark:text-slate-100">מפת שאלות</div>
-              <button onClick={() => setMapOpen(false)} className="p-1">
-                <X className="h-5 w-5 text-slate-500" />
+            <div className="flex items-center justify-between border-b border-border p-4">
+              <div className="font-extrabold text-foreground">מפת שאלות</div>
+              <button
+                onClick={() => setMapOpen(false)}
+                aria-label="סגור"
+                className="grid h-10 w-10 place-items-center rounded-xl text-muted-foreground hover:bg-muted"
+              >
+                <X className="h-5 w-5" />
               </button>
             </div>
             <div className="overflow-y-auto p-4">
-              <div className="grid grid-cols-6 sm:grid-cols-8 gap-2">
+              <div className="grid grid-cols-6 gap-2 sm:grid-cols-8">
                 {questions.map((qq, i) => {
                   const sel = answers[i];
                   const answeredHere = sel !== null;
-                  const isCorrectRes =
-                    feedback === "immediate" && answeredHere && qq.options[sel]?.isCorrect;
-                  const isWrongRes =
-                    feedback === "immediate" && answeredHere && !qq.options[sel]?.isCorrect;
-                  let cls = "aspect-square rounded-md text-xs font-bold border-2 ";
-                  if (i === idx) cls += "ring-2 ring-blue-600 ";
-                  if (isCorrectRes) cls += "bg-emerald-500 text-white border-emerald-500";
-                  else if (isWrongRes) cls += "bg-rose-500 text-white border-rose-500";
-                  else if (answeredHere) cls += "bg-blue-500 text-white border-blue-500";
-                  else
-                    cls +=
-                      "bg-white dark:bg-slate-700 text-slate-600 dark:text-slate-200 border-slate-200 dark:border-slate-600";
+                  const right = feedback === "immediate" && answeredHere && qq.options[sel]?.isCorrect;
+                  const wrongHere = feedback === "immediate" && answeredHere && !qq.options[sel]?.isCorrect;
                   return (
                     <button
                       key={qq.key}
@@ -432,7 +478,17 @@ function QuizPage() {
                         setIdx(i);
                         setMapOpen(false);
                       }}
-                      className={cls}
+                      className={cn(
+                        "aspect-square rounded-xl text-xs font-extrabold",
+                        right
+                          ? "bg-success text-on-accent"
+                          : wrongHere
+                            ? "bg-danger text-on-accent"
+                            : answeredHere
+                              ? "bg-course text-on-accent"
+                              : "bg-muted text-foreground",
+                        i === idx && "ring-2 ring-ring ring-offset-2 ring-offset-card",
+                      )}
                     >
                       {i + 1}
                     </button>
