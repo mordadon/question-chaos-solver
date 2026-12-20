@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { Star, RotateCw, ChevronRight, ChevronLeft, List, Flag } from "lucide-react";
-import type { QuizQuestion } from "@/lib/quiz";
+import { Star, RotateCw, ChevronRight, ChevronLeft, List, Flag, Repeat } from "lucide-react";
+import { simScore, type QuizQuestion } from "@/lib/quiz";
 import { isMarked, loadLastResult, toggleMarked } from "@/lib/storage";
 import { TopBar } from "@/components/TopBar";
 
@@ -59,6 +59,15 @@ function ResultsPage() {
       const m: Record<string, boolean> = {};
       payload.questions.forEach((q) => (m[q.key] = isMarked(courseId, q.key)));
       setMarks(m);
+      // After a simulation, open straight on the mistakes.
+      const hasWrong = payload.questions.some((q, i) => {
+        const sel = payload.answers[i];
+        return sel == null || !q.options[sel]?.isCorrect;
+      });
+      if (mode === "sim" && hasWrong) {
+        setView("list");
+        setFilter("wrong");
+      }
     }
   }, [courseId, mode]);
 
@@ -89,6 +98,7 @@ function ResultsPage() {
   const wrong = total - correct;
   const unanswered = rows.filter((r) => r.sel === null).length;
   const pct = Math.round((correct / total) * 100);
+  const isSim = mode === "sim";
   const wrongRows = rows.filter((r) => !r.isCorrect);
   const shown = filter === "wrong" ? wrongRows : rows;
 
@@ -106,7 +116,7 @@ function ResultsPage() {
   const cur = rows[idx];
 
   return (
-    <div className="min-h-screen pb-12" dir="rtl">
+    <div className="min-h-screen pb-12 overflow-x-hidden" dir="rtl">
       <TopBar title="תוצאות" backTo={{ to: "/c/$courseId", params: { courseId } }} />
       <div className="mx-auto max-w-3xl px-3 py-4">
         <div
@@ -119,7 +129,14 @@ function ResultsPage() {
           }`}
         >
           <div className="text-sm opacity-90 mb-1 truncate">{data.title}</div>
-          <div className="text-5xl sm:text-6xl font-extrabold mb-1">{pct}%</div>
+          {isSim ? (
+            <div className="mb-1">
+              <span className="text-5xl sm:text-6xl font-extrabold">{simScore(correct, total)}</span>
+              <span className="text-lg opacity-90"> מתוך 100</span>
+            </div>
+          ) : (
+            <div className="text-5xl sm:text-6xl font-extrabold mb-1">{pct}%</div>
+          )}
           <div className="text-base sm:text-lg">
             {correct} מתוך {total} תשובות נכונות
           </div>
@@ -201,6 +218,17 @@ function ResultsPage() {
             })}
           </div>
         </div>
+
+        {isSim && (
+          <Link
+            to="/c/$courseId/quiz/$mode"
+            params={{ courseId, mode: "sim" }}
+            search={{ feedback: "final" }}
+            className="mt-3 flex min-h-11 items-center justify-center rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 text-sm font-bold"
+          >
+            סימולציה חדשה
+          </Link>
+        )}
 
         {view === "single" ? (
           <div className="mt-4">
@@ -327,6 +355,11 @@ function QuestionCard({
       <div className="flex items-center justify-between gap-2 mb-2 text-xs">
         <span className="text-slate-500 dark:text-slate-400 truncate">
           {q.examLabel} · #{q.num}
+          {(q.seenIn ?? 1) >= 2 && (
+            <span className="mr-2 inline-flex items-center gap-1 rounded-full bg-violet-100 dark:bg-violet-900/50 text-violet-700 dark:text-violet-200 px-2 py-0.5 text-[10px] font-bold align-middle">
+              <Repeat className="h-3 w-3" /> הופיעה ב-{q.seenIn} מבחנים
+            </span>
+          )}
         </span>
         <div className="flex items-center gap-2 shrink-0">
           <span
@@ -347,7 +380,7 @@ function QuestionCard({
         </div>
       </div>
       <div className="font-medium text-slate-900 dark:text-slate-100 mb-3 text-sm sm:text-base">
-        {index + 1}. {q.text}
+        {index + 1}. <bdi>{q.text}</bdi>
       </div>
       <div className="space-y-1.5 text-sm">
         {q.options.map((opt, j) => {
@@ -363,7 +396,9 @@ function QuestionCard({
           return (
             <div key={j} className={cls}>
               <span className="font-bold">{LETTERS[j]}.</span>
-              <span className="flex-1">{opt.text}</span>
+              <span dir="auto" className="bidi-text flex-1 min-w-0">
+                {opt.text}
+              </span>
               {opt.isCorrect && (
                 <span className="text-emerald-700 dark:text-emerald-300 font-bold shrink-0">
                   ✓ נכונה

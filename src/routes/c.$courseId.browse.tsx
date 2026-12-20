@@ -158,7 +158,7 @@ function Browse() {
                         </span>
                       )}
                     </div>
-                    <div className="text-sm font-medium text-slate-900 dark:text-slate-100">
+                    <div dir="auto" className="bidi-text text-sm font-medium text-slate-900 dark:text-slate-100">
                       <Hilite text={it.text} terms={terms} />
                     </div>
                   </button>
@@ -175,7 +175,7 @@ function Browse() {
                         }`}
                       >
                         <span className="font-bold">{["א", "ב", "ג", "ד"][i]}.</span>{" "}
-                        <Hilite text={a} terms={terms} />
+                        <bdi><Hilite text={a} terms={terms} /></bdi>
                         {i === 0 && <span className="mr-1">✓</span>}
                       </div>
                     ))}

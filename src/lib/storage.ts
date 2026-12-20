@@ -94,6 +94,21 @@ export function clearWrong(courseId: string) {
   writeJSON(ns(courseId, "wrong"), []);
 }
 
+// ---- Per-question stats: key -> [times correct, times answered] ----
+export type Stats = Record<string, [number, number]>;
+export function getStats(courseId: string): Stats {
+  return readJSON<Stats>(ns(courseId, "stats"), {});
+}
+export function recordStats(courseId: string, results: { key: string; correct: boolean }[]) {
+  if (!results.length) return;
+  const s = getStats(courseId);
+  for (const r of results) {
+    const cur = s[r.key] ?? [0, 0];
+    s[r.key] = [cur[0] + (r.correct ? 1 : 0), cur[1] + 1];
+  }
+  writeJSON(ns(courseId, "stats"), s);
+}
+
 // ---- History (exam results) ----
 export type HistoryEntry = {
   date: number;
@@ -123,6 +138,7 @@ export type Progress = {
   answers: (number | null)[];
   idx: number;
   savedAt: number;
+  startedAt?: number; // when the attempt began (used by the simulation timer)
 };
 export function saveProgress(courseId: string, mode: string, p: Progress) {
   writeJSON(ns(courseId, `progress:${mode}`), p);

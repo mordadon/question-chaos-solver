@@ -58,7 +58,7 @@ export function getAllItems(courseId: string): BrowseItem[] {
         text: q.text,
         correct: q.answers[0],
         answers: q.answers,
-        topics: detectTopics(q.text + " " + q.answers.join(" ")),
+        topics: q.topic ? [q.topic] : detectTopics(q.text + " " + q.answers.join(" ")),
         qType: detectType(q.text),
       });
     }

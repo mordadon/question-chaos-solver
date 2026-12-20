@@ -1,17 +1,26 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Search, Star, XCircle, PlayCircle, History, Trash2, Upload } from "lucide-react";
+import { Search, Star, XCircle, PlayCircle, History, Trash2, Upload, Timer, Repeat } from "lucide-react";
 import { getCourse } from "@/data/courses";
-import { getExams, getTotal } from "@/lib/quiz";
+import {
+  getExams,
+  getTotal,
+  getTopics,
+  getRepeatedCount,
+  SIM_MINUTES,
+  SIM_QUESTIONS,
+} from "@/lib/quiz";
 import {
   getHistory,
   getMarked,
+  getStats,
   getWrong,
   listInProgress,
   clearProgress,
   clearHistory,
   type HistoryEntry,
   type Progress,
+  type Stats,
 } from "@/lib/storage";
 import { TopBar } from "@/components/TopBar";
 
@@ -36,6 +45,9 @@ function CourseHome() {
   }
   const exams = getExams(courseId);
   const total = getTotal(courseId);
+  const topics = getTopics(courseId);
+  const repeated = getRepeatedCount(courseId);
+  const [stats, setStats] = useState<Stats>({});
   const [mode, setMode] = useState<"immediate" | "final">("immediate");
   const [marked, setMarked] = useState<string[]>([]);
   const [wrong, setWrong] = useState<string[]>([]);
@@ -47,6 +59,7 @@ function CourseHome() {
     setWrong(getWrong(courseId));
     setHistory(getHistory(courseId));
     setInProgress(listInProgress(courseId));
+    setStats(getStats(courseId));
   }, [courseId]);
 
   const avg =
@@ -55,7 +68,7 @@ function CourseHome() {
       : null;
 
   return (
-    <div className="min-h-screen" dir="rtl">
+    <div className="min-h-screen overflow-x-hidden" dir="rtl">
       <TopBar title={course.label} showCourseSwitch />
 
       <div className="mx-auto max-w-4xl px-3 py-5 sm:py-8">
@@ -90,6 +103,7 @@ function CourseHome() {
           </span>
         </Link>
 
+        {course.allowUpload !== false && (
         <Link
           to="/c/$courseId/upload"
           params={{ courseId }}
@@ -102,6 +116,7 @@ function CourseHome() {
           </div>
           <span className="text-xl opacity-80">←</span>
         </Link>
+        )}
 
 
 
@@ -109,7 +124,7 @@ function CourseHome() {
         {inProgress.length > 0 && (
           <section className="mb-5">
             <h2 className="text-sm font-bold text-slate-700 dark:text-slate-200 mb-2 px-1">
-              המשך תרגול
+              המשך מאיפה שעצרתי
             </h2>
             <div className="space-y-2">
               {inProgress.slice(0, 3).map(({ mode: m, p }) => (
@@ -130,7 +145,7 @@ function CourseHome() {
                     to="/c/$courseId/quiz/$mode"
                     params={{ courseId, mode: m }}
                     search={{ feedback: p.feedback, resume: 1 }}
-                    className="bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold rounded-lg px-3 py-2"
+                    className="bg-amber-500 hover:bg-amber-600 text-white text-sm font-bold rounded-lg px-4 min-h-11 grid place-items-center"
                   >
                     המשך
                   </Link>
@@ -196,6 +211,102 @@ function CourseHome() {
         <section className="mb-5">
           <Link
             to="/c/$courseId/quiz/$mode"
+            params={{ courseId, mode: "sim" }}
+            search={{ feedback: "final" }}
+            className="block bg-gradient-to-l from-slate-800 to-slate-950 text-white rounded-xl p-4 shadow-md transition active:scale-[0.99]"
+          >
+            <div className="flex items-center gap-3">
+              <Timer className="h-7 w-7 shrink-0 text-amber-300" />
+              <div className="min-w-0 flex-1">
+                <div className="text-lg font-bold">סימולציית מבחן</div>
+                <div className="text-slate-300 text-xs sm:text-sm">
+                  {Math.min(SIM_QUESTIONS, total)} שאלות · {SIM_MINUTES} דקות · בלי משוב עד ההגשה · ציון מתוך 100
+                </div>
+              </div>
+              <div className="text-2xl opacity-70">←</div>
+            </div>
+          </Link>
+        </section>
+
+        {repeated > 0 && (
+          <section className="mb-5">
+            <Link
+              to="/c/$courseId/quiz/$mode"
+              params={{ courseId, mode: "repeat" }}
+              search={{ feedback: mode }}
+              className="block bg-gradient-to-l from-violet-600 to-fuchsia-600 text-white rounded-xl p-4 shadow-md transition active:scale-[0.99]"
+            >
+              <div className="flex items-center gap-3">
+                <Repeat className="h-7 w-7 shrink-0" />
+                <div className="min-w-0 flex-1">
+                  <div className="text-lg font-bold">שאלות שחוזרות במבחנים</div>
+                  <div className="text-violet-100 text-xs sm:text-sm">
+                    {repeated} שאלות שהופיעו ב-2 מבחנים או יותר
+                  </div>
+                </div>
+                <div className="text-2xl opacity-70">←</div>
+              </div>
+            </Link>
+          </section>
+        )}
+
+        {topics.length > 0 && (
+          <section className="mb-5">
+            <h2 className="text-sm font-bold text-slate-700 dark:text-slate-200 mb-2 px-1">
+              תרגול לפי נושא
+            </h2>
+            <div className="flex flex-wrap gap-2">
+              {topics.map((t) => {
+                let c = 0;
+                let n = 0;
+                for (const k of t.keys) {
+                  const s = stats[k];
+                  if (s) {
+                    c += s[0];
+                    n += s[1];
+                  }
+                }
+                const pct = n > 0 ? Math.round((c / n) * 100) : null;
+                return (
+                  <Link
+                    key={t.name}
+                    to="/c/$courseId/quiz/$mode"
+                    params={{ courseId, mode: `topic-${t.index}` }}
+                    search={{ feedback: mode }}
+                    className="max-w-full min-h-11 inline-flex items-center gap-2 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-3 py-1.5 text-sm shadow-sm hover:border-violet-400 active:scale-[0.98] transition"
+                  >
+                    <span className="font-semibold text-slate-900 dark:text-slate-100 truncate">
+                      {t.name}
+                    </span>
+                    <span className="shrink-0 text-xs text-slate-500 dark:text-slate-400">
+                      {t.count}
+                    </span>
+                    <span
+                      className={`shrink-0 rounded-full px-1.5 py-0.5 text-[11px] font-bold ${
+                        pct === null
+                          ? "bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-300"
+                          : pct >= 80
+                            ? "bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300"
+                            : pct >= 60
+                              ? "bg-blue-100 dark:bg-blue-900/50 text-blue-700 dark:text-blue-300"
+                              : "bg-rose-100 dark:bg-rose-900/50 text-rose-700 dark:text-rose-300"
+                      }`}
+                    >
+                      {pct === null ? "—" : `${pct}%`}
+                    </span>
+                  </Link>
+                );
+              })}
+            </div>
+            <p className="mt-2 px-1 text-xs text-slate-500 dark:text-slate-400">
+              ליד כל נושא: מספר השאלות ואחוז ההצלחה שלך עד עכשיו.
+            </p>
+          </section>
+        )}
+
+        <section className="mb-5">
+          <Link
+            to="/c/$courseId/quiz/$mode"
             params={{ courseId, mode: "all" }}
             search={{ feedback: mode }}
             className="block bg-gradient-to-l from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-xl p-5 shadow-md transition active:scale-[0.99]"
@@ -217,27 +328,57 @@ function CourseHome() {
             מבחנים בנפרד
           </h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            {exams.map((e) => (
+            {exams.map((e) => {
+              const n = e.questions.length;
+              const mastered = e.questions.filter((q) => (stats[`${e.id}-${q.num}`]?.[0] ?? 0) > 0).length;
+              const scores = history.filter((h) => h.mode === e.id).map((h) => h.pct);
+              const best = scores.length ? Math.max(...scores) : null;
+              const open = inProgress.find((x) => x.mode === e.id);
+              return (
               <Link
                 key={e.id}
                 to="/c/$courseId/quiz/$mode"
                 params={{ courseId, mode: e.id }}
                 search={{ feedback: mode }}
-                className="bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-lg p-3 shadow-sm transition active:scale-[0.99]"
+                className="block min-w-0 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-lg p-3 shadow-sm transition active:scale-[0.99]"
               >
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <div className="min-w-0">
-                    <div className="font-semibold text-slate-900 dark:text-slate-100 truncate">
+                    <div className="font-semibold text-sm text-slate-900 dark:text-slate-100">
                       {e.label}
                     </div>
-                    <div className="text-xs text-slate-500 dark:text-slate-400">
-                      {e.questions.length} שאלות
+                    <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                      {n} שאלות · שיא: {best === null ? "—" : `${best}%`}
                     </div>
                   </div>
-                  <div className="text-xl text-slate-300 dark:text-slate-500">←</div>
+                  <div className="shrink-0 text-xl text-slate-300 dark:text-slate-500">←</div>
+                </div>
+                <div
+                  className="mt-2 h-1.5 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden"
+                  role="progressbar"
+                  aria-valuemin={0}
+                  aria-valuemax={n}
+                  aria-valuenow={mastered}
+                  aria-label={`התקדמות ב${e.label}`}
+                >
+                  <div
+                    className="h-full bg-emerald-500 transition-all"
+                    style={{ width: `${n ? (mastered / n) * 100 : 0}%` }}
+                  />
+                </div>
+                <div className="mt-1 flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+                  <span>
+                    {mastered}/{n} נענו נכון
+                  </span>
+                  {open && (
+                    <span className="font-bold text-amber-600 dark:text-amber-400">
+                      המשך משאלה {open.p.idx + 1}
+                    </span>
+                  )}
                 </div>
               </Link>
-            ))}
+              );
+            })}
           </div>
         </section>
 

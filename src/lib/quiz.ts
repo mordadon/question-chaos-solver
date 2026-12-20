@@ -4,6 +4,8 @@ export type RawQuestion = {
   num: number;
   text: string;
   answers: string[]; // [א, ב, ג, ד] — index 0 is always correct
+  topic?: string;
+  seenIn?: number; // number of exams this question appeared in
 };
 
 export type Exam = {
@@ -19,6 +21,8 @@ export type QuizQuestion = {
   num: number;
   text: string;
   options: { text: string; isCorrect: boolean }[];
+  topic?: string;
+  seenIn?: number;
 };
 
 function data(courseId: string) {
@@ -59,6 +63,8 @@ function toQuiz(examId: string, examLabel: string, q: RawQuestion): QuizQuestion
     num: q.num,
     text: q.text,
     options,
+    ...(q.topic ? { topic: q.topic } : {}),
+    ...(q.seenIn ? { seenIn: q.seenIn } : {}),
   };
 }
 
@@ -75,6 +81,74 @@ function byKey(courseId: string) {
   }
   byKeyCache.set(courseId, m);
   return m;
+}
+
+// ---- Exam simulation rules ----
+export const SIM_QUESTIONS = 40;
+export const SIM_MINUTES = 90;
+/** Score out of 100 — every question is worth the same (2.5 points with 40 questions). */
+export function simScore(correct: number, total: number): number {
+  if (!total) return 0;
+  return Math.round(((correct * 100) / total) * 10) / 10;
+}
+
+type Entry = { key: string; examId: string; examLabel: string; q: RawQuestion };
+
+// The same question can appear in several exams — keep the first occurrence only.
+const uniqueCache = new Map<string, Entry[]>();
+function uniqueEntries(courseId: string): Entry[] {
+  const cached = uniqueCache.get(courseId);
+  if (cached) return cached;
+  const seen = new Set<string>();
+  const out: Entry[] = [];
+  for (const e of data(courseId).exams) {
+    for (const q of e.questions) {
+      const sig = `${q.text.replace(/\s+/g, " ").trim()}|${(q.answers[0] ?? "").trim()}`;
+      if (seen.has(sig)) continue;
+      seen.add(sig);
+      out.push({ key: `${e.id}-${q.num}`, examId: e.id, examLabel: e.label, q });
+    }
+  }
+  uniqueCache.set(courseId, out);
+  return out;
+}
+
+export type TopicInfo = {
+  index: number;
+  name: string;
+  count: number; // distinct questions
+  keys: string[]; // every question key of the topic, duplicates across exams included
+};
+
+const topicsCache = new Map<string, TopicInfo[]>();
+/** Topics of a course, from the optional `topic` field. Empty when the course has none. */
+export function getTopics(courseId: string): TopicInfo[] {
+  const cached = topicsCache.get(courseId);
+  if (cached) return cached;
+  const map = new Map<string, TopicInfo>();
+  for (const e of data(courseId).exams) {
+    for (const q of e.questions) {
+      if (!q.topic) continue;
+      let t = map.get(q.topic);
+      if (!t) {
+        t = { index: map.size, name: q.topic, count: 0, keys: [] };
+        map.set(q.topic, t);
+      }
+      t.keys.push(`${e.id}-${q.num}`);
+    }
+  }
+  for (const u of uniqueEntries(courseId)) {
+    const t = u.q.topic ? map.get(u.q.topic) : undefined;
+    if (t) t.count++;
+  }
+  const out = Array.from(map.values());
+  topicsCache.set(courseId, out);
+  return out;
+}
+
+/** Number of distinct questions that appeared in two exams or more. */
+export function getRepeatedCount(courseId: string): number {
+  return uniqueEntries(courseId).filter((e) => (e.q.seenIn ?? 1) >= 2).length;
 }
 
 export function buildFromKeys(
@@ -103,6 +177,31 @@ export function buildQuiz(
       for (const q of e.questions) all.push(toQuiz(e.id, e.label, q));
     }
     return { title: `כל השאלות — מעורבב (${all.length})`, questions: shuffle(all) };
+  }
+  if (mode === "sim") {
+    const picked = shuffle(uniqueEntries(courseId)).slice(0, SIM_QUESTIONS);
+    if (!picked.length) return null;
+    return {
+      title: "סימולציית מבחן",
+      questions: picked.map((e) => toQuiz(e.examId, e.examLabel, e.q)),
+    };
+  }
+  if (mode === "repeat") {
+    const rep = uniqueEntries(courseId).filter((e) => (e.q.seenIn ?? 1) >= 2);
+    if (!rep.length) return null;
+    return {
+      title: `שאלות שחוזרות במבחנים (${rep.length})`,
+      questions: shuffle(rep.map((e) => toQuiz(e.examId, e.examLabel, e.q))),
+    };
+  }
+  if (mode.startsWith("topic-")) {
+    const t = getTopics(courseId)[Number(mode.slice(6))];
+    if (!t) return null;
+    const qs = uniqueEntries(courseId).filter((e) => e.q.topic === t.name);
+    return {
+      title: `נושא: ${t.name}`,
+      questions: shuffle(qs.map((e) => toQuiz(e.examId, e.examLabel, e.q))),
+    };
   }
   const exam = findExam(courseId, mode);
   if (!exam) return null;

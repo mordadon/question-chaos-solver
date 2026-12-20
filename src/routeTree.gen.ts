@@ -11,10 +11,10 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as CCourseIdIndexRouteImport } from './routes/c.$courseId.index'
-import { Route as CCourseIdUploadRouteImport } from './routes/c.$courseId.upload'
 import { Route as CCourseIdBrowseRouteImport } from './routes/c.$courseId.browse'
-import { Route as CCourseIdResultsModeRouteImport } from './routes/c.$courseId.results.$mode'
+import { Route as CCourseIdUploadRouteImport } from './routes/c.$courseId.upload'
 import { Route as CCourseIdQuizModeRouteImport } from './routes/c.$courseId.quiz.$mode'
+import { Route as CCourseIdResultsModeRouteImport } from './routes/c.$courseId.results.$mode'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -26,24 +26,24 @@ const CCourseIdIndexRoute = CCourseIdIndexRouteImport.update({
   path: '/c/$courseId/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const CCourseIdUploadRoute = CCourseIdUploadRouteImport.update({
-  id: '/c/$courseId/upload',
-  path: '/c/$courseId/upload',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const CCourseIdBrowseRoute = CCourseIdBrowseRouteImport.update({
   id: '/c/$courseId/browse',
   path: '/c/$courseId/browse',
   getParentRoute: () => rootRouteImport,
 } as any)
-const CCourseIdResultsModeRoute = CCourseIdResultsModeRouteImport.update({
-  id: '/c/$courseId/results/$mode',
-  path: '/c/$courseId/results/$mode',
+const CCourseIdUploadRoute = CCourseIdUploadRouteImport.update({
+  id: '/c/$courseId/upload',
+  path: '/c/$courseId/upload',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CCourseIdQuizModeRoute = CCourseIdQuizModeRouteImport.update({
   id: '/c/$courseId/quiz/$mode',
   path: '/c/$courseId/quiz/$mode',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CCourseIdResultsModeRoute = CCourseIdResultsModeRouteImport.update({
+  id: '/c/$courseId/results/$mode',
+  path: '/c/$courseId/results/$mode',
   getParentRoute: () => rootRouteImport,
 } as any)
 
@@ -124,13 +124,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CCourseIdIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/c/$courseId/upload': {
-      id: '/c/$courseId/upload'
-      path: '/c/$courseId/upload'
-      fullPath: '/c/$courseId/upload'
-      preLoaderRoute: typeof CCourseIdUploadRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/c/$courseId/browse': {
       id: '/c/$courseId/browse'
       path: '/c/$courseId/browse'
@@ -138,11 +131,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CCourseIdBrowseRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/c/$courseId/results/$mode': {
-      id: '/c/$courseId/results/$mode'
-      path: '/c/$courseId/results/$mode'
-      fullPath: '/c/$courseId/results/$mode'
-      preLoaderRoute: typeof CCourseIdResultsModeRouteImport
+    '/c/$courseId/upload': {
+      id: '/c/$courseId/upload'
+      path: '/c/$courseId/upload'
+      fullPath: '/c/$courseId/upload'
+      preLoaderRoute: typeof CCourseIdUploadRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/c/$courseId/quiz/$mode': {
@@ -150,6 +143,13 @@ declare module '@tanstack/react-router' {
       path: '/c/$courseId/quiz/$mode'
       fullPath: '/c/$courseId/quiz/$mode'
       preLoaderRoute: typeof CCourseIdQuizModeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/c/$courseId/results/$mode': {
+      id: '/c/$courseId/results/$mode'
+      path: '/c/$courseId/results/$mode'
+      fullPath: '/c/$courseId/results/$mode'
+      preLoaderRoute: typeof CCourseIdResultsModeRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -166,3 +166,13 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
+
+import type { getRouter } from './router.tsx'
+import type { startInstance } from './start.ts'
+declare module '@tanstack/react-start' {
+  interface Register {
+    ssr: true
+    router: Awaited<ReturnType<typeof getRouter>>
+    config: Awaited<ReturnType<typeof startInstance.getOptions>>
+  }
+}

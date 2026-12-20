@@ -182,3 +182,11 @@
   }
 }
 
+
+/* Mixed Hebrew/English text: each paragraph takes its own direction, so
+   "Amlodipine (Norvasc)" keeps its order; alignment stays on the right. */
+@utility bidi-text {
+  unicode-bidi: plaintext;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
